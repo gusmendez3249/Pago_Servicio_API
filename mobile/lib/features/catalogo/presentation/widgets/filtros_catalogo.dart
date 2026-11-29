@@ -82,6 +82,7 @@ class AccesoCategoria extends StatelessWidget {
       activo: activa,
       alTocar: alTocar,
       semantica: '$nombre, $cantidad $servicios',
+      compacto: true,
     );
   }
 }

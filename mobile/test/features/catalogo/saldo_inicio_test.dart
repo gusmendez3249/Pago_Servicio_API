@@ -9,7 +9,8 @@ import 'package:gesto_pago_mobile/features/pago/domain/entities/cuenta_cliente.d
 Future<void> _montar(WidgetTester tester, Result<List<CuentaCliente>> r) async {
   await tester.pumpWidget(ProviderScope(
     overrides: [cuentasClienteProvider.overrideWith((ref) async => r)],
-    child: const MaterialApp(home: Scaffold(body: SaldoInicio())),
+    child: const MaterialApp(
+        home: Scaffold(body: SaldoInicio(saludo: 'Hola, Laura'))),
   ));
   await tester.pumpAndSettle();
 }
@@ -28,6 +29,7 @@ void main() {
     expect(find.textContaining('1,250.50'), findsOneWidget);
     expect(find.text('Cuenta ********8052'), findsOneWidget);
     expect(find.textContaining('720269438052'), findsNothing);
+    expect(find.text('Hola, Laura'), findsOneWidget);
   });
 
   testWidgets('con varias cuentas suma el saldo', (tester) async {
