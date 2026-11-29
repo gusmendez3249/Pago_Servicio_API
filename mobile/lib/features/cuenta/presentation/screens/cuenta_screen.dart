@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/config/app_theme.dart';
 import '../../../../core/http/result.dart';
 import '../../../../core/session/session_controller.dart';
+import '../../../../shared/widgets/numero_cuenta.dart';
 import '../../../../shared/widgets/app_scaffold.dart';
 import '../../../../shared/widgets/barra_secciones.dart';
 import '../../../../shared/widgets/ficha_datos.dart';
@@ -152,11 +153,10 @@ class _FilaCuenta extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    'Cuenta ${cuenta.numCuentaEnmascarada}',
-                    style: tema.textTheme.titleMedium?.copyWith(
-                      fontFeatures: kCifras,
-                    ),
+                  NumeroCuenta(
+                    numero: cuenta.numCuenta,
+                    enmascarado: cuenta.numCuentaEnmascarada,
+                    estilo: tema.textTheme.titleMedium,
                   ),
                   Text('Saldo disponible', style: tema.textTheme.bodySmall),
                 ],

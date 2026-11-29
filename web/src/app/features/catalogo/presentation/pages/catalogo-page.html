@@ -7,7 +7,11 @@
         <div class="catalogo__saludo">
           <h1 id="catalogo-titulo">{{ saludo() ?? 'Hola' }}</h1>
           @if (saldo().estado === 'listo') {
-            <span class="catalogo__saldo-cuenta">{{ saldo().detalle }}</span>
+            @if (cuentaUnica(); as c) {
+              <app-numero-cuenta class="catalogo__saldo-cuenta" prefijo="Cuenta" [numero]="c.numCuenta" [enmascarado]="c.numCuentaEnmascarada" [conCopiar]="false" />
+            } @else {
+              <span class="catalogo__saldo-cuenta">{{ saldo().detalle }}</span>
+            }
           }
         </div>
         <section class="catalogo__saldo" aria-labelledby="saldo-etiqueta" aria-live="polite">

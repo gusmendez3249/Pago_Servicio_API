@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/config/app_theme.dart';
 import '../../../../core/http/result.dart';
+import '../../../../shared/widgets/numero_cuenta.dart';
 import '../../../cuenta/presentation/providers/cuenta_providers.dart';
 import '../../../pago/domain/entities/cuenta_cliente.dart';
 import '../../domain/utils/formato_catalogo.dart';
@@ -90,7 +91,14 @@ class SaldoInicio extends ConsumerWidget {
                       tamano: Escala.s20 + 2, color: colores.texto),
                 ),
               ),
-              if (cuenta != null) ...[
+              if (datos != null && datos.length == 1)
+                NumeroCuenta(
+                  numero: datos.first.numCuenta,
+                  enmascarado: datos.first.numCuentaEnmascarada,
+                  estilo: secundario,
+                  conCopiar: false,
+                )
+              else if (cuenta != null) ...[
                 const SizedBox(height: Esp.x1),
                 Text(cuenta,
                     maxLines: 1,
