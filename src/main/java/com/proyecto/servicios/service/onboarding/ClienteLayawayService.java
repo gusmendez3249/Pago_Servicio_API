@@ -9,6 +9,8 @@ import com.proyecto.servicios.exception.ClienteNoEncontradoException;
 import com.proyecto.servicios.exception.NacionalidadNoValidaException;
 import com.proyecto.servicios.exception.RecursoNoEncontradoException;
 import com.proyecto.servicios.exception.RegistroDuplicadoException;
+import com.proyecto.servicios.catalogo.CatalogosPerfil;
+import com.proyecto.servicios.exception.CampoInvalidoException;
 import com.proyecto.servicios.exception.ReglaNegocioException;
 import com.proyecto.servicios.repositorys.onboarding.*;
 import jakarta.persistence.criteria.Predicate;
@@ -73,29 +75,48 @@ public class ClienteLayawayService {
         // El registro (bandera 1) es público: no requiere token.
         Integer bandera = request.getBandera();
         Long propietario = autorizar(bandera, authorization);
+        verificarDominioCorreo(request);
 
         return switch (bandera) {
             case 1 -> {
                 LoginCredencialesDto login = request.getLoginCredenciales();
                 String passwordHash = login != null ? passwordEncoderUtil.encode(login.getPassword()) : null;
-                String pinHash = hashPin(login);
                 Biometricos biometricos = hashBiometricosRegistro(request);
-                yield transactionTemplate.execute(status -> registrarCliente(request, passwordHash, pinHash, biometricos));
+                yield transactionTemplate.execute(status -> registrarCliente(request, passwordHash, biometricos));
             }
             case 2 -> {
                 LoginCredencialesDto login = request.getLoginCredenciales();
                 String passwordHash = (login != null && login.getPassword() != null) ? passwordEncoderUtil.encode(login.getPassword()) : null;
-                String pinHash = hashPin(login);
                 Biometricos biometricos = new Biometricos(
                         passwordEncoderUtil.encodeBiometrico(login != null ? login.getFaceIdBiometrico() : null),
                         passwordEncoderUtil.encodeBiometrico(request.getDatosPersonales() != null
                                 ? request.getDatosPersonales().getDatosBiometricos() : null));
-                yield transactionTemplate.execute(status -> actualizarCliente(request, passwordHash, pinHash, biometricos, propietario));
+                yield transactionTemplate.execute(status -> actualizarCliente(request, passwordHash, biometricos, propietario));
             }
             case 3 -> transactionTemplate.execute(status -> darDeBajaCliente(request));
             case 4 -> transactionTemplate.execute(status -> consultarClientes(request, propietario));
             default -> throw new ReglaNegocioException("Bandera de operación no válida: " + bandera + ". Use 1 (Insertar), 2 (Actualizar), 3 (Eliminar) o 4 (Consultar).");
         };
+    }
+
+    /** Valor que se guarda en ingreso_mensual: el representativo del rango (o el monto exacto de clientes anteriores). */
+    private static java.math.BigDecimal ingresoRepresentativo(com.proyecto.servicios.dto.onboarding.InformacionLaboralDto infoLab) {
+        return CatalogosPerfil.rangoIngreso(infoLab.getRangoIngreso())
+                .map(CatalogosPerfil.RangoIngreso::representativo)
+                .orElse(infoLab.getIngresoMensual());
+    }
+
+    /** Sin Spring (pruebas unitarias) no se consulta DNS. */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DominioCorreoService dominioCorreoService = new DominioCorreoService(false);
+
+    /** El formato ya lo validó @Valid; aquí se comprueba que el dominio exista y reciba correo (fuera de transacción). */
+    private void verificarDominioCorreo(LayawayClienteRequest request) {
+        String correo = request.getDatosContacto() != null ? request.getDatosContacto().getCorreo() : null;
+        if (correo != null && !dominioCorreoService.aceptaCorreo(correo.trim())) {
+            throw new CampoInvalidoException("datosContacto.correo",
+                    "El dominio del correo no existe o no recibe correos. Revise que esté bien escrito.");
+        }
     }
 
     /** Hashes PBKDF2 del Face ID del usuario y de los datos biométricos del cliente (nulos si no se enviaron). */
@@ -115,11 +136,6 @@ public class ClienteLayawayService {
         String hashCliente = java.util.Objects.equals(paraLogin, paraCliente)
                 ? hashLogin : passwordEncoderUtil.encodeBiometrico(paraCliente);
         return new Biometricos(hashLogin, hashCliente);
-    }
-
-    /** El PIN (2FA de los pagos) se guarda con PBKDF2, igual que la contraseña: nunca en claro. */
-    private String hashPin(LoginCredencialesDto login) {
-        return (login != null && login.getPin() != null) ? passwordEncoderUtil.encode(login.getPin()) : null;
     }
 
     /**
@@ -158,7 +174,7 @@ public class ClienteLayawayService {
     private static final String REGISTRO_DUPLICADO = "No es posible completar el registro: alguno de los datos "
             + "proporcionados (CURP, RFC, correo o usuario) ya está registrado. Si ya es cliente, inicie sesión.";
 
-    private LayawayClienteResponse registrarCliente(LayawayClienteRequest request, String passwordHash, String pinHash,
+    private LayawayClienteResponse registrarCliente(LayawayClienteRequest request, String passwordHash,
                                                    Biometricos biometricos) {
         DatosPersonalesDto dp = request.getDatosPersonales();
         DatosContactoDto dc = request.getDatosContacto();
@@ -181,13 +197,10 @@ public class ClienteLayawayService {
             throw new RegistroDuplicadoException(REGISTRO_DUPLICADO);
         }
 
-        String username = (loginDto != null && loginDto.getUsername() != null && !loginDto.getUsername().trim().isEmpty())
-                ? loginDto.getUsername().trim()
-                : dp.getCurp().trim().toLowerCase();
-
-        if (usuarioLoginRepository.existsByUsername(username)) {
-            throw new RegistroDuplicadoException(REGISTRO_DUPLICADO);
-        }
+        // El usuario no se elige: se genera con el nombre y el apellido paterno y se hace único
+        String username = GeneradorUsuario.unico(
+                GeneradorUsuario.base(dp.getNombre(), dp.getApellidoPaterno()),
+                usuarioLoginRepository::existsByUsername);
 
         // 3. Crear Domicilio
         DomicilioEntity domicilioEntity = DomicilioEntity.builder()
@@ -206,6 +219,7 @@ public class ClienteLayawayService {
         ClienteEntity clienteEntity = ClienteEntity.builder()
                 .nombre(limpiar(dp.getNombre()))
                 .segundoNombre(limpiar(dp.getSegundoNombre()))
+                .tercerNombre(limpiar(dp.getTercerNombre()))
                 .apellidoPaterno(limpiar(dp.getApellidoPaterno()))
                 .apellidoMaterno(limpiar(dp.getApellidoMaterno()))
                 .fechaNacimiento(dp.getFechaNacimiento())
@@ -218,11 +232,11 @@ public class ClienteLayawayService {
                 .correo(dc.getCorreo().trim().toLowerCase())
                 .telefonoMovil(String.valueOf(dc.getTelefonoMovil()))
                 .telefonoAlt(dc.getTelefonoAlt() != null ? String.valueOf(dc.getTelefonoAlt()) : null)
-                .ocupacion(limpiar(infoLab.getOcupacion()))
+                .ocupacion(CatalogosPerfil.ocupacion(infoLab.getOcupacion()).orElse(limpiar(infoLab.getOcupacion())))
                 .empresa(limpiar(infoLab.getEmpresa()))
-                .ingresoMensual(infoLab.getIngresoMensual())
+                .rangoIngreso(infoLab.getRangoIngreso())
+                .ingresoMensual(ingresoRepresentativo(infoLab))
                 .datosBiometricosHash(biometricos.datosBiometricosHash())
-                .pin(pinHash)
                 .activo(true)
                 .fechaRegistro(LocalDateTime.now())
                 .domicilio(domicilioEntity)
@@ -273,7 +287,7 @@ public class ClienteLayawayService {
                 .build();
     }
 
-    private LayawayClienteResponse actualizarCliente(LayawayClienteRequest request, String passwordHash, String pinHash,
+    private LayawayClienteResponse actualizarCliente(LayawayClienteRequest request, String passwordHash,
                                                     Biometricos biometricos, Long soloClienteId) {
         ClienteEntity cliente = localizarCliente(request, soloClienteId);
 
@@ -286,7 +300,7 @@ public class ClienteLayawayService {
         actualizarDomicilio(cliente, request.getDomicilio());
         actualizarInformacionLaboral(cliente, request.getInformacionLaboral());
         siPresente(biometricos.datosBiometricosHash(), cliente::setDatosBiometricosHash);
-        actualizarCredenciales(cliente, request.getLoginCredenciales(), passwordHash, pinHash, biometricos.faceIdHash());
+        actualizarCredenciales(cliente, request.getLoginCredenciales(), passwordHash, biometricos.faceIdHash());
 
         clienteRepository.save(cliente);
 
@@ -469,6 +483,7 @@ public class ClienteLayawayService {
 
     private static String nombreCompleto(ClienteEntity c) {
         return c.getNombre() + " " + (c.getSegundoNombre() != null ? c.getSegundoNombre() + " " : "")
+                + (c.getTercerNombre() != null ? c.getTercerNombre() + " " : "")
                 + c.getApellidoPaterno() + " " + c.getApellidoMaterno();
     }
 
@@ -516,6 +531,7 @@ public class ClienteLayawayService {
         }
         textoSiPresente(dp.getNombre(), cliente::setNombre);
         textoSiPresente(dp.getSegundoNombre(), cliente::setSegundoNombre);
+        textoSiPresente(dp.getTercerNombre(), cliente::setTercerNombre);
         textoSiPresente(dp.getApellidoPaterno(), cliente::setApellidoPaterno);
         textoSiPresente(dp.getApellidoMaterno(), cliente::setApellidoMaterno);
         siPresente(dp.getFechaNacimiento(), cliente::setFechaNacimiento);
@@ -565,14 +581,19 @@ public class ClienteLayawayService {
         if (info == null) {
             return;
         }
-        textoSiPresente(info.getOcupacion(), cliente::setOcupacion);
+        if (info.getOcupacion() != null) {
+            textoSiPresente(CatalogosPerfil.ocupacion(info.getOcupacion()).orElse(info.getOcupacion()), cliente::setOcupacion);
+        }
         textoSiPresente(info.getEmpresa(), cliente::setEmpresa);
-        siPresente(info.getIngresoMensual(), cliente::setIngresoMensual);
+        if (info.getRangoIngreso() != null) {
+            cliente.setRangoIngreso(info.getRangoIngreso());
+        }
+        siPresente(ingresoRepresentativo(info), cliente::setIngresoMensual);
     }
 
-    /** Se puede cambiar la contraseña, el Face ID y el PIN; el nombre de usuario no cambia. */
+    /** Se puede cambiar la contraseña y el Face ID; el nombre de usuario no cambia. */
     private void actualizarCredenciales(ClienteEntity cliente, LoginCredencialesDto credenciales,
-                                        String passwordHash, String pinHash, String faceIdHash) {
+                                        String passwordHash, String faceIdHash) {
         if (credenciales == null) {
             return;
         }
@@ -587,12 +608,6 @@ public class ClienteLayawayService {
         }
         siPresente(faceIdHash, usuario::setFaceIdHash);
         usuarioLoginRepository.save(usuario);
-        if (pinHash != null) {
-            // Un PIN nuevo reinicia el contador de intentos y levanta el bloqueo del anterior
-            cliente.setPin(pinHash);
-            cliente.setPinIntentosFallidos((short) 0);
-            cliente.setPinBloqueadoHasta(null);
-        }
     }
 
     private static <T> void siPresente(T valor, Consumer<T> asignar) {

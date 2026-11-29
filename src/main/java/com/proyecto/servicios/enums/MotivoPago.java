@@ -12,13 +12,22 @@ public enum MotivoPago {
     PRODUCTO_NO_PAGABLE,
     IDEMPOTENCY_KEY_INVALIDA,
 
-    // titularidad, cuenta y PIN (403 / 423)
+    // titularidad y cuenta (403)
     NO_TITULAR,
     CLIENTE_INACTIVO,
     CUENTA_INACTIVA,
-    PIN_INCORRECTO,
-    SIN_PIN,
-    PIN_BLOQUEADO,
+
+    // segundo factor con app autenticadora (401 / 403 / 423)
+    /** Inicio de sesión: el código de la app autenticadora no es válido. */
+    CODIGO_INCORRECTO,
+    /** Inicio de sesión: el desafío venció o se agotaron sus intentos; hay que volver a escribir la contraseña. */
+    DESAFIO_VENCIDO,
+    /** Pago: la contraseña o el código de la app autenticadora no son válidos. */
+    AUTORIZACION_INCORRECTA,
+    /** Pago: demasiados intentos fallidos; se bloquea temporalmente. */
+    AUTORIZACION_BLOQUEADA,
+    /** El usuario aún no da de alta su app autenticadora. */
+    SIN_AUTENTICADOR,
 
     // recursos inexistentes (404)
     CUENTA_NO_ENCONTRADA,

@@ -61,10 +61,52 @@ class DatosPersonalesDtoValidationTest {
     // ---------- Nombres: mínimo 3 caracteres ----------
 
     @Test
-    void nombreDe2Letras_Rechazado() {
+    void nombreDe1Letra_Rechazado_De2Aceptado_YDe63Rechazado() {
         DatosPersonalesDto dto = valido();
-        dto.setNombre("Li");
+        dto.setNombre("L");
         assertTrue(camposConError(dto).contains("nombre"));
+        dto.setNombre("Li");
+        assertFalse(camposConError(dto).contains("nombre"));
+        dto.setNombre("A".repeat(63));
+        assertTrue(camposConError(dto).contains("nombre"));
+    }
+
+    @Test
+    void cadaNombreEsUnaSolaPalabra_ApellidosAdmitenEspacios() {
+        DatosPersonalesDto dto = valido();
+        dto.setNombre("Juan Carlos");
+        assertTrue(camposConError(dto).contains("nombre"));
+        dto.setNombre("Juan");
+        dto.setSegundoNombre("Ana Sofia");
+        assertTrue(camposConError(dto).contains("segundoNombre"));
+        dto.setSegundoNombre("Ana");
+        dto.setTercerNombre("Del Mar");
+        assertTrue(camposConError(dto).contains("tercerNombre"));
+        dto.setTercerNombre(null);
+        dto.setApellidoPaterno("De la Cruz");
+        assertTrue(camposConError(dto).isEmpty());
+    }
+
+    @Test
+    void tercerNombreOpcional_De2A62Letras() {
+        DatosPersonalesDto dto = valido();
+        dto.setTercerNombre("Ángel");
+        assertTrue(camposConError(dto).isEmpty());
+        dto.setTercerNombre("A");
+        assertTrue(camposConError(dto).contains("tercerNombre"));
+        dto.setTercerNombre("");
+        assertTrue(camposConError(dto).isEmpty());
+    }
+
+    @Test
+    void apellidosDe3A60Letras() {
+        DatosPersonalesDto dto = valido();
+        dto.setApellidoPaterno("A".repeat(60));
+        assertTrue(camposConError(dto).isEmpty());
+        dto.setApellidoPaterno("A".repeat(61));
+        assertTrue(camposConError(dto).contains("apellidoPaterno"));
+        dto.setApellidoPaterno("Li");
+        assertTrue(camposConError(dto).contains("apellidoPaterno"));
     }
 
     @Test
@@ -77,9 +119,9 @@ class DatosPersonalesDtoValidationTest {
     }
 
     @Test
-    void segundoNombreDe2Letras_Rechazado_YVacioPermitido() {
+    void segundoNombreDe1Letra_Rechazado_YVacioPermitido() {
         DatosPersonalesDto dto = valido();
-        dto.setSegundoNombre("Jo");
+        dto.setSegundoNombre("J");
         assertTrue(camposConError(dto).contains("segundoNombre"));
         dto.setSegundoNombre("");
         assertTrue(camposConError(dto).isEmpty());

@@ -2,7 +2,15 @@ package com.proyecto.servicios.service.onboarding;
 
 import com.proyecto.servicios.config.onboarding.PasswordEncoderUtil;
 import com.proyecto.servicios.dto.onboarding.LoginRequest;
+import com.proyecto.servicios.config.onboarding.TokenUtil;
 import com.proyecto.servicios.dto.onboarding.LoginResponse;
+import com.proyecto.servicios.dto.onboarding.VerificacionLoginRequest;
+import com.proyecto.servicios.enums.MotivoPago;
+import com.proyecto.servicios.dto.onboarding.DetalleErrorPago;
+import com.proyecto.servicios.exception.SegundoFactorException;
+import com.proyecto.servicios.service.autenticador.AutenticadorService;
+import com.proyecto.servicios.service.autenticador.CifradorTotp;
+import com.proyecto.servicios.service.autenticador.Totp;
 import com.proyecto.servicios.entity.onboarding.ClienteEntity;
 import com.proyecto.servicios.entity.onboarding.UsuarioLoginEntity;
 import com.proyecto.servicios.exception.CuentaBloqueadaException;
@@ -28,6 +36,8 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
 
+    static final String CLAVE = java.util.Base64.getEncoder().encodeToString(new byte[32]);
+
     @Mock
     private UsuarioLoginRepository usuarioLoginRepository;
 
@@ -38,13 +48,16 @@ class AuthServiceTest {
     @Spy
     private TransactionTemplate transactionTemplate = new TransactionTemplate(mock(PlatformTransactionManager.class));
 
-    @InjectMocks
     private AuthService authService;
-
     private UsuarioLoginEntity usuarioMock;
 
     @BeforeEach
     void setUp() {
+        AutenticadorService autenticador = new AutenticadorService(usuarioLoginRepository, passwordEncoderUtil,
+                new CifradorTotp(CLAVE), transactionTemplate);
+        authService = new AuthService(usuarioLoginRepository, passwordEncoderUtil, transactionTemplate,
+                mock(SesionService.class), autenticador);
+
         ClienteEntity clienteMock = ClienteEntity.builder()
                 .id(1L)
                 .nombre("Juan")
@@ -56,85 +69,111 @@ class AuthServiceTest {
                 .id(1L)
                 .username("juan_perez")
                 .passwordHash("encoded_hash")
-                .faceIdHash("pbkdf2$hash_face")
                 .isLoggedIn(false)
                 .cliente(clienteMock)
                 .build();
     }
 
-    @Test
-    void login_ConBandera1_ContrasenaCorrecta_Exito() {
-        LoginRequest request = LoginRequest.builder()
-                .bandera(1)
-                .username("juan_perez")
-                .password("Password123!")
-                .build();
-
+    private LoginResponse primerPaso() {
         when(usuarioLoginRepository.findByUsername("juan_perez")).thenReturn(Optional.of(usuarioMock));
         when(passwordEncoderUtil.matches("Password123!", "encoded_hash")).thenReturn(true);
-        when(usuarioLoginRepository.save(any(UsuarioLoginEntity.class))).thenReturn(usuarioMock);
+        return authService.login(LoginRequest.builder().bandera(1).username("juan_perez").password("Password123!").build());
+    }
 
-        LoginResponse response = authService.login(request);
+    private String codigoActual(String secreto) {
+        return Totp.codigo(secreto, Totp.pasoActual(System.currentTimeMillis()));
+    }
 
-        assertNotNull(response);
-        assertTrue(response.getIsLoggedIn());
-        assertEquals("juan_perez", response.getUsername());
-        verify(usuarioLoginRepository, times(1)).save(usuarioMock);
+    private LoginResponse segundoPaso(String desafio, String codigo) {
+        when(usuarioLoginRepository.findByDesafioHashParaActualizar(TokenUtil.hash(desafio))).thenReturn(Optional.of(usuarioMock));
+        return authService.verificar(new VerificacionLoginRequest(desafio, codigo));
     }
 
     @Test
-    void login_Exitoso_EmiteTokenDeSesionYGuardaSoloSuHash() {
-        LoginRequest request = LoginRequest.builder().bandera(1).username("juan_perez").password("Password123!").build();
-        when(usuarioLoginRepository.findByUsername("juan_perez")).thenReturn(Optional.of(usuarioMock));
-        when(passwordEncoderUtil.matches("Password123!", "encoded_hash")).thenReturn(true);
-        when(usuarioLoginRepository.save(any(UsuarioLoginEntity.class))).thenReturn(usuarioMock);
+    void login_ContrasenaCorrecta_SinAutenticador_PideAltaConQrYNoEntregaSesion() {
+        LoginResponse r = primerPaso();
 
-        LoginResponse response = authService.login(request);
-
-        assertNotNull(response.getToken());
-        assertEquals(43, response.getToken().length());
-        assertEquals("Bearer", response.getTipoToken());
-        assertEquals(5, response.getExpiraEnMinutos());
-        assertEquals("CLIENTE", response.getRol());
-        // En la base solo queda el hash: el token en claro no se almacena
-        assertEquals(com.proyecto.servicios.config.onboarding.TokenUtil.hash(response.getToken()), usuarioMock.getTokenHash());
-        assertNotEquals(response.getToken(), usuarioMock.getTokenHash());
-        assertTrue(usuarioMock.getTokenExpira().isAfter(java.time.LocalDateTime.now().plusMinutes(4)));
+        assertFalse(r.getIsLoggedIn());
+        assertNull(r.getToken());
+        assertEquals("ALTA_AUTENTICADOR", r.getSegundoFactor().getTipo());
+        assertTrue(r.getSegundoFactor().getQr().startsWith("data:image/png;base64,"));
+        assertTrue(r.getSegundoFactor().getUriAlta().startsWith("otpauth://totp/BanGus:juan_perez?secret="));
+        assertEquals(300, r.getSegundoFactor().getExpiraEnSegundos());
+        // En la base: el secreto cifrado y solo el hash del desafío
+        assertNotEquals(r.getSegundoFactor().getSecreto(), usuarioMock.getTotpSecreto());
+        assertTrue(usuarioMock.getTotpSecreto().startsWith("v1:"));
+        assertEquals(TokenUtil.hash(r.getSegundoFactor().getDesafio()), usuarioMock.getDesafioHash());
+        assertFalse(usuarioMock.getTotpActivo());
     }
 
     @Test
-    void login_DosVeces_CadaSesionTieneUnTokenDistintoYElAnteriorDejaDeServir() {
-        LoginRequest request = LoginRequest.builder().bandera(2).username("juan_perez").faceIdBiometrico(9876543210L).build();
-        when(passwordEncoderUtil.matchesBiometrico(9876543210L, "pbkdf2$hash_face")).thenReturn(true);
-        when(usuarioLoginRepository.findByUsername("juan_perez")).thenReturn(Optional.of(usuarioMock));
-        when(usuarioLoginRepository.save(any(UsuarioLoginEntity.class))).thenReturn(usuarioMock);
+    void verificar_CodigoCorrecto_ConfirmaElAltaYEmiteTokenGuardandoSoloSuHash() {
+        LoginResponse r = primerPaso();
+        String secreto = r.getSegundoFactor().getSecreto();
 
-        String primero = authService.login(request).getToken();
-        String hashDelPrimero = usuarioMock.getTokenHash();
-        String segundo = authService.login(request).getToken();
+        LoginResponse sesion = segundoPaso(r.getSegundoFactor().getDesafio(), codigoActual(secreto));
 
-        assertNotEquals(primero, segundo);
-        assertNotEquals(hashDelPrimero, usuarioMock.getTokenHash());
+        assertTrue(sesion.getIsLoggedIn());
+        assertEquals(43, sesion.getToken().length());
+        assertEquals("Bearer", sesion.getTipoToken());
+        assertEquals("CLIENTE", sesion.getRol());
+        assertEquals(TokenUtil.hash(sesion.getToken()), usuarioMock.getTokenHash());
+        assertTrue(usuarioMock.getTotpActivo());
+        assertNull(usuarioMock.getDesafioHash(), "el desafío es de un solo uso");
     }
 
     @Test
-    void login_ConBandera2_FaceIdCorrecto_Exito() {
-        LoginRequest request = LoginRequest.builder()
-                .bandera(2)
-                .username("juan_perez")
-                .faceIdBiometrico(9876543210L)
-                .build();
+    void login_ConAutenticadorActivo_SoloPideElCodigoYNoCambiaElSecreto() {
+        LoginResponse alta = primerPaso();
+        segundoPaso(alta.getSegundoFactor().getDesafio(), codigoActual(alta.getSegundoFactor().getSecreto()));
+        String secretoGuardado = usuarioMock.getTotpSecreto();
 
-        when(passwordEncoderUtil.matchesBiometrico(9876543210L, "pbkdf2$hash_face")).thenReturn(true);
-        when(usuarioLoginRepository.findByUsername("juan_perez")).thenReturn(Optional.of(usuarioMock));
-        when(usuarioLoginRepository.save(any(UsuarioLoginEntity.class))).thenReturn(usuarioMock);
+        LoginResponse r = primerPaso();
 
-        LoginResponse response = authService.login(request);
+        assertEquals("AUTENTICADOR", r.getSegundoFactor().getTipo());
+        assertNull(r.getSegundoFactor().getQr());
+        assertNull(r.getSegundoFactor().getSecreto());
+        assertEquals(secretoGuardado, usuarioMock.getTotpSecreto());
+    }
 
-        assertNotNull(response);
-        assertTrue(response.getIsLoggedIn());
-        assertEquals("juan_perez", response.getUsername());
-        verify(usuarioLoginRepository, times(1)).save(usuarioMock);
+    @Test
+    void verificar_ElMismoCodigoNoSirveDosVeces() {
+        LoginResponse alta = primerPaso();
+        String secreto = alta.getSegundoFactor().getSecreto();
+        String codigo = codigoActual(secreto);
+        segundoPaso(alta.getSegundoFactor().getDesafio(), codigo);
+
+        LoginResponse otra = primerPaso();
+        SegundoFactorException ex = assertThrows(SegundoFactorException.class,
+                () -> segundoPaso(otra.getSegundoFactor().getDesafio(), codigo));
+        assertEquals(401, ex.getCodigo());
+    }
+
+    @Test
+    void verificar_CincoCodigosIncorrectos_DescartanElDesafio() {
+        LoginResponse r = primerPaso();
+        String desafio = r.getSegundoFactor().getDesafio();
+        for (int i = 4; i >= 1; i--) {
+            SegundoFactorException ex = assertThrows(SegundoFactorException.class, () -> segundoPaso(desafio, "000000"));
+            assertEquals(MotivoPago.CODIGO_INCORRECTO, ((DetalleErrorPago) ex.getDetalle()).getMotivo());
+            assertEquals(i, ((DetalleErrorPago) ex.getDetalle()).getIntentosRestantes());
+        }
+        SegundoFactorException ultimo = assertThrows(SegundoFactorException.class, () -> segundoPaso(desafio, "000000"));
+        assertEquals(MotivoPago.DESAFIO_VENCIDO, ((DetalleErrorPago) ultimo.getDetalle()).getMotivo());
+        assertNull(usuarioMock.getDesafioHash());
+    }
+
+    @Test
+    void verificar_DesafioVencidoOInexistente() {
+        LoginResponse r = primerPaso();
+        usuarioMock.setDesafioExpira(LocalDateTime.now().minusSeconds(1));
+        SegundoFactorException vencido = assertThrows(SegundoFactorException.class,
+                () -> segundoPaso(r.getSegundoFactor().getDesafio(), codigoActual(r.getSegundoFactor().getSecreto())));
+        assertEquals(MotivoPago.DESAFIO_VENCIDO, ((DetalleErrorPago) vencido.getDetalle()).getMotivo());
+
+        when(usuarioLoginRepository.findByDesafioHashParaActualizar(any())).thenReturn(Optional.empty());
+        assertThrows(SegundoFactorException.class,
+                () -> authService.verificar(new VerificacionLoginRequest("x".repeat(43), "123456")));
     }
 
     @Test

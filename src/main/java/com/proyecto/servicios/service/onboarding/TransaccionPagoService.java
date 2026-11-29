@@ -85,6 +85,14 @@ public class TransaccionPagoService {
                 OrigenConfirmacion.GESTOPAGO) == 1;
     }
 
+    /** Guarda el NUM_AUTORIZACION que devolvió Gesto Pago al rechazar (para el comprobante). */
+    @Transactional
+    public void guardarAutorizacionRechazo(Long transaccionId, String numAutorizacion) {
+        if (numAutorizacion != null && !numAutorizacion.isBlank()) {
+            transaccionPagoRepository.guardarAutorizacionRechazo(transaccionId, recortar(numAutorizacion.trim(), 30));
+        }
+    }
+
     /** Marca la operación como RECHAZADA y devuelve el monto a la cuenta (solo una vez). */
     @Transactional
     public boolean rechazarYReintegrar(Long transaccionId, Long cuentaId, BigDecimal monto, String codigo, String texto) {

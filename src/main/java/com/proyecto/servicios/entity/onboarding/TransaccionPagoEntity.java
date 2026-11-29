@@ -112,6 +112,14 @@ public class TransaccionPagoEntity {
     @Column(name = "leyenda", length = 500)
     private String leyenda;
 
+    /** NUM_AUTORIZACION que devolvió Gesto Pago en un rechazo (p. ej. "-1"); en un pago confirmado va en {@code folio}. */
+    @Column(name = "num_autorizacion", length = 30)
+    private String numAutorizacion;
+
+    /** Leyenda del producto en el catálogo (a dónde reclamar), copiada al momento del pago. */
+    @Column(name = "leyenda_producto", length = 2000)
+    private String leyendaProducto;
+
     @Column(name = "nombre_servicio", length = 150)
     private String nombreServicio;
 

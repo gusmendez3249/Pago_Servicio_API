@@ -47,7 +47,7 @@ class ComprobanteReferenciaServiceTest {
     private static PagoServicioRequest pago(boolean referencia, String ref, String idValidacion) {
         return PagoServicioRequest.builder().numCuenta("695429041188").idSer(1).idProd(2)
                 .monto(new BigDecimal("100.00")).esReferencia(referencia).reference(referencia ? ref : null)
-                .telefono(referencia ? null : "4181234567").idValidacion(idValidacion).twoFA("1234").build();
+                .telefono(referencia ? null : "4181234567").idValidacion(idValidacion).password("Clave#2026x").codigoAutenticador("123456").build();
     }
 
     private static ProductoPostgresEntity producto(Integer tipoFront) {

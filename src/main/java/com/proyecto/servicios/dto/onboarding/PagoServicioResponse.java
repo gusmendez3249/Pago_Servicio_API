@@ -100,4 +100,19 @@ public class PagoServicioResponse {
 
     @Schema(description = "Fecha y hora en que se registró la operación")
     private LocalDateTime fechaTransaccion;
+
+    @Schema(description = "Fecha y hora local que se envió a Gesto Pago en el pago (horaLocal); nula si no se envió")
+    private LocalDateTime fechaEnvio;
+
+    @Schema(description = "Solo con estatus RECHAZADA: número de autorización que devolvió Gesto Pago (p. ej. -1); nulo si no lo envió",
+            example = "-1")
+    private String numeroAutorizacion;
+
+    @Schema(description = "Solo con estatus RECHAZADA por el proveedor: mensaje de Gesto Pago para el comprobante, en una "
+            + "línea (p. ej. \"Origen no válido\"). Nulo en errores internos de Gesto Pago (05/55) o si no hubo respuesta",
+            example = "Origen no válido")
+    private String mensajeProveedor;
+
+    @Schema(description = "Solo con estatus RECHAZADA: leyenda del producto con a dónde reclamar; nula si el producto no tiene")
+    private String leyendaProducto;
 }

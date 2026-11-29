@@ -85,6 +85,12 @@ public interface TransaccionPagoRepository
                           @Param("fecha") LocalDateTime fecha,
                           @Param("origenConfirmacion") OrigenConfirmacion origenConfirmacion);
 
+    /** Número de autorización de un rechazo; solo en operaciones RECHAZADAS. */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update TransaccionPagoEntity t set t.numAutorizacion = :numAutorizacion "
+            + "where t.id = :id and t.estatus = com.proyecto.servicios.enums.EstatusTransaccionPago.RECHAZADA")
+    int guardarAutorizacionRechazo(@Param("id") Long id, @Param("numAutorizacion") String numAutorizacion);
+
     /** Igual que {@link #cambiarEstatus} pero registrando el motivo enumerado del rechazo. */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update TransaccionPagoEntity t set t.estatus = :nuevo, t.codigoRespuesta = :codigo, "

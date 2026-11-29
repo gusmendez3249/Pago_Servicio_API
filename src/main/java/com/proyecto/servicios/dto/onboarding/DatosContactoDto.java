@@ -19,13 +19,19 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class DatosContactoDto {
 
+    /**
+     * Formato estricto: el usuario no empieza, termina ni repite puntos; cada etiqueta del dominio no empieza ni termina
+     * en guion; el dominio de nivel superior es solo de letras. Además el registro verifica el dominio en DNS (MX).
+     */
+    public static final String PATRON_CORREO =
+            "^(?=.{6,100}$)(?=[^@]{1,64}@)[A-Za-z0-9_%+-]+(\\.[A-Za-z0-9_%+-]+)*"
+                    + "@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,24}$";
+
     @Schema(description = "Correo electrónico de contacto", example = "gustavo@example.com")
     @NotBlank(message = "El correo electrónico es obligatorio")
     @Email(message = "El correo electrónico debe tener un formato válido")
     @Size(max = 100, message = "El correo electrónico no puede superar los 100 caracteres")
-    // @Email por sí solo acepta "a@b" (sin dominio de nivel superior); se exige usuario@dominio.tld
-    @Pattern(regexp = "^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)*\\.[A-Za-z]{2,}$",
-            message = "El correo electrónico debe tener un formato válido (usuario@dominio.com)")
+    @Pattern(regexp = PATRON_CORREO, message = "El correo electrónico debe tener un formato válido (usuario@dominio.com)")
     private String correo;
 
     @Schema(description = "Número entero de teléfono móvil (10 dígitos)", example = "4181234567")

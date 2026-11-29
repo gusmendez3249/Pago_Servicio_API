@@ -1,15 +1,16 @@
 package com.proyecto.servicios.dto.onboarding;
 
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.proyecto.servicios.validation.PagoServicioValido;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -35,7 +36,7 @@ public class PagoServicioRequest extends SolicitudEstricta {
     public static final String PATRON_NUM_CUENTA = "^\\d{12}$";
     public static final String PATRON_TELEFONO = "^\\d{10}$";
     public static final String PATRON_REFERENCIA = "^[A-Za-z0-9]{1,100}$";
-    public static final String PATRON_PIN = "^\\d{4}$";
+    public static final String PATRON_CODIGO_AUTENTICADOR = "^[0-9]{6}$";
     public static final String PATRON_UUID_V4 =
             "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$";
     public static final int MAX_ID_CATALOGO = 999_999;
@@ -82,10 +83,17 @@ public class PagoServicioRequest extends SolicitudEstricta {
     @ToString.Exclude
     private String idValidacion;
 
-    @Schema(description = "PIN del cliente (segundo factor 2FA): exactamente 4 dígitos", example = "1234")
-    @JsonProperty("twoFA")
-    @NotNull(message = "El PIN (twoFA) es obligatorio")
-    @Pattern(regexp = PATRON_PIN, message = "El PIN (twoFA) debe tener exactamente 4 dígitos")
+    // Autorización del pago: contraseña + código de la app autenticadora. Nunca se guardan ni se registran en el log
+
+    @Schema(description = "Contraseña del usuario", example = "Password123!")
+    @NotBlank(message = "La contraseña es obligatoria para autorizar el pago")
+    @Size(max = 100, message = "La contraseña no puede superar los 100 caracteres")
     @ToString.Exclude
-    private String twoFA;
+    private String password;
+
+    @Schema(description = "Código de 6 dígitos de la app autenticadora", example = "123456")
+    @NotNull(message = "El código del autenticador es obligatorio")
+    @Pattern(regexp = PATRON_CODIGO_AUTENTICADOR, message = "El código del autenticador tiene 6 dígitos")
+    @ToString.Exclude
+    private String codigoAutenticador;
 }

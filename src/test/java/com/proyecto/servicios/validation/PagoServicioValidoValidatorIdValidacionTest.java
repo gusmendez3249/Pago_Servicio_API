@@ -19,7 +19,7 @@ class PagoServicioValidoValidatorIdValidacionTest {
 
     private static PagoServicioRequest.PagoServicioRequestBuilder base() {
         return PagoServicioRequest.builder().numCuenta("695429041188").idSer(1).idProd(2)
-                .monto(new BigDecimal("10.00")).twoFA("1234");
+                .monto(new BigDecimal("10.00")).password("Clave#2026x").codigoAutenticador("123456");
     }
 
     private boolean valido(PagoServicioRequest request) {

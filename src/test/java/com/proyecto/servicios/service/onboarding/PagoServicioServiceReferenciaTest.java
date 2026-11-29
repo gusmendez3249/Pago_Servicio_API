@@ -1,5 +1,6 @@
 package com.proyecto.servicios.service.onboarding;
 
+import com.proyecto.servicios.service.autenticador.AutenticadorService;
 import com.proyecto.servicios.dto.onboarding.PagoServicioRequest;
 import com.proyecto.servicios.entity.onboarding.ClienteEntity;
 import com.proyecto.servicios.entity.onboarding.CuentaEntity;
@@ -39,7 +40,7 @@ class PagoServicioServiceReferenciaTest {
     @Mock private SesionService sesionService;
     @Mock private CuentaRepository cuentaRepository;
     @Mock private TransaccionPagoService transaccionPagoService;
-    @Mock private PinClienteService pinClienteService;
+    @Mock private AutenticadorService autenticadorService;
     @Mock private CatalogoPagoService catalogoPagoService;
     @Mock private ComprobanteReferenciaService comprobanteReferenciaService;
     @Mock private SendTxService sendTxService;
@@ -52,13 +53,13 @@ class PagoServicioServiceReferenciaTest {
     @BeforeEach
     void setUp() {
         service = new PagoServicioService(sesionService, cuentaRepository, transaccionPagoService,
-                pinClienteService, catalogoPagoService, comprobanteReferenciaService, sendTxService,
+                autenticadorService, catalogoPagoService, comprobanteReferenciaService, sendTxService,
                 new PagoServicioMapper(cifradoService, new com.proyecto.servicios.service.CatalogoPresentacionService("http://img", new com.proyecto.servicios.config.CatalogoProperties())), new MotivoRechazoProveedor("05", "02"), " UNIDAD ", "America/Mexico_City");
         cuenta = CuentaEntity.builder().id(5L).numeroCuenta("695429041188").estatus("ACTIVA")
                 .saldo(new BigDecimal("1000.00"))
                 .cliente(ClienteEntity.builder().id(10L).activo(true).build()).build();
         request = PagoServicioRequest.builder().numCuenta("695429041188").idSer(1).idProd(2)
-                .monto(new BigDecimal("150.00")).esReferencia(true).reference("123456789012").idValidacion("3f1c2a9e-7b4d-4c1e-9a2b-5d6e7f8a9b0c").twoFA("1234").build();
+                .monto(new BigDecimal("150.00")).esReferencia(true).reference("123456789012").idValidacion("3f1c2a9e-7b4d-4c1e-9a2b-5d6e7f8a9b0c").password("Clave#2026x").codigoAutenticador("123456").build();
     }
 
     /** Cliente autenticado, sin pago previo con la misma llave y dueño de la cuenta. */
@@ -128,7 +129,7 @@ class PagoServicioServiceReferenciaTest {
         cuenta.setEstatus("INACTIVA");
 
         assertThrows(ClienteInactivoException.class, () -> service.procesarPago(AUTH, LLAVE, request));
-        verifyNoInteractions(pinClienteService, sendTxService);
+        verifyNoInteractions(autenticadorService, sendTxService);
     }
 
     @Test
