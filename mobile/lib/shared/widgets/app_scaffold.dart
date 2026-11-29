@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../core/config/app_theme.dart';
 import '../../core/router/app_router.dart';
 import 'barra_secciones.dart';
+import 'cabecera_retractil.dart';
 import 'contenedor_ancho.dart';
 import 'logo_bangus.dart';
 
@@ -53,7 +54,12 @@ class MarcoBanda extends StatelessWidget {
     required this.cuerpo,
     this.pie,
     this.altoMaximo = 0.5,
+    this.cabeceraRetractil = false,
   });
+
+  /// La cabecera se encoge al bajar en el contenido y reaparece al volver
+  /// arriba; la barra con el logotipo siempre queda visible.
+  final bool cabeceraRetractil;
 
   /// Fracción máxima del alto de la pantalla que ocupa la franja negra.
   final double altoMaximo;
@@ -92,98 +98,109 @@ class MarcoBanda extends StatelessWidget {
     final c = cabecera;
     final ps = pasos;
     final p = pie;
-    return AnnotatedRegion(
-      value: kBarraEstadoSobreNegro,
-      child: ColoredBox(
-        color: colores.fondo,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Barra y franja forman una sola pieza de metal negro: filo de
-            // luz bajo la barra de estado, divisor interno y filo de sombra
-            // abajo. No pasa de [altoMaximo] del alto (la mitad por omisión): con texto grande
-            // se desplaza en lugar de desbordarse.
-            SobreNegro(
-              child: DecoratedBox(
-                decoration: superficieMetal(filoArriba: false),
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: alto * altoMaximo),
-                  child: SingleChildScrollView(
-                    physics: const ClampingScrollPhysics(),
-                    child: SafeArea(
-                      bottom: false,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          const ColoredBox(
-                            color: Paleta.filoLuz,
-                            child: SizedBox(height: 1),
-                          ),
-                          ContenedorAncho(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                BarraSuperior(
-                                  titulo: titulo,
-                                  discreto: tituloDiscreto,
-                                  marca: marca,
-                                  acciones: [
-                                    ...acciones,
-                                    if (cancelar)
-                                      TextButton(
-                                        onPressed: () =>
-                                            context.go(Rutas.catalogo),
-                                        child: const Text('Cancelar'),
-                                      ),
-                                  ],
-                                  // Sin título, los pasos van en la misma
-                                  // fila que la flecha de regreso.
-                                  centro: titulo == null ? ps : null,
-                                ),
-                                if (ps != null && titulo != null)
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      Esp.x4,
-                                      Esp.x1,
-                                      Esp.x4,
-                                      Esp.x3,
-                                    ),
-                                    child: ps,
-                                  ),
-                              ],
-                            ),
-                          ),
-                          if (c != null) ...[
+    return ControlRetractil(
+      child: AnnotatedRegion(
+        value: kBarraEstadoSobreNegro,
+        child: ColoredBox(
+          color: colores.fondo,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Barra y franja forman una sola pieza de metal negro: filo de
+              // luz bajo la barra de estado, divisor interno y filo de sombra
+              // abajo. No pasa de [altoMaximo] del alto (la mitad por omisión): con texto grande
+              // se desplaza en lugar de desbordarse.
+              SobreNegro(
+                child: DecoratedBox(
+                  decoration: superficieMetal(filoArriba: false),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: alto * altoMaximo),
+                    child: SingleChildScrollView(
+                      physics: const ClampingScrollPhysics(),
+                      child: SafeArea(
+                        bottom: false,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
                             const ColoredBox(
-                              color: Paleta.lineaSobreNegro,
+                              color: Paleta.filoLuz,
                               child: SizedBox(height: 1),
                             ),
                             ContenedorAncho(
-                              child: Padding(
-                                padding: const EdgeInsets.fromLTRB(
-                                  Esp.x4,
-                                  Esp.x6,
-                                  Esp.x4,
-                                  Esp.x6,
-                                ),
-                                child: SizedBox(
-                                  width: double.infinity,
-                                  child: c,
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  BarraSuperior(
+                                    titulo: titulo,
+                                    discreto: tituloDiscreto,
+                                    marca: marca,
+                                    acciones: [
+                                      ...acciones,
+                                      if (cancelar)
+                                        TextButton(
+                                          onPressed: () =>
+                                              context.go(Rutas.catalogo),
+                                          child: const Text('Cancelar'),
+                                        ),
+                                    ],
+                                    // Sin título, los pasos van en la misma
+                                    // fila que la flecha de regreso.
+                                    centro: titulo == null ? ps : null,
+                                  ),
+                                  if (ps != null && titulo != null)
+                                    Padding(
+                                      padding: const EdgeInsets.fromLTRB(
+                                        Esp.x4,
+                                        Esp.x1,
+                                        Esp.x4,
+                                        Esp.x3,
+                                      ),
+                                      child: ps,
+                                    ),
+                                ],
                               ),
                             ),
-                          ] else
-                            const SizedBox(height: Esp.x2),
-                        ],
+                            if (c != null)
+                              CabeceraRetractil(
+                                activa: cabeceraRetractil,
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    const ColoredBox(
+                                      color: Paleta.lineaSobreNegro,
+                                      child: SizedBox(height: 1),
+                                    ),
+                                    ContenedorAncho(
+                                      child: Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          Esp.x4,
+                                          Esp.x6,
+                                          Esp.x4,
+                                          Esp.x6,
+                                        ),
+                                        child: SizedBox(
+                                          width: double.infinity,
+                                          child: c,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            else
+                              const SizedBox(height: Esp.x2),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-            Expanded(child: cuerpo),
-            if (p != null) PieAcciones(child: p),
-          ],
+              Expanded(child: EscuchaDesplazamiento(child: cuerpo)),
+              if (p != null) PieAcciones(child: p),
+            ],
+          ),
         ),
       ),
     );
