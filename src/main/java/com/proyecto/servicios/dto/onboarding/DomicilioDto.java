@@ -20,14 +20,13 @@ public class DomicilioDto {
 
     @Schema(description = "Nombre de la calle", example = "Hidalgo")
     @NotBlank(message = "La calle es obligatoria")
-    @Size(max = 100, message = "La calle no puede superar los 100 caracteres")
+    @Size(max = 60, message = "La calle no puede superar los 60 caracteres")
     @Pattern(regexp = TEXTO_SEGURO, message = "La calle contiene caracteres no permitidos (control, < o >)")
     private String calle;
 
-    @Schema(description = "Número exterior", example = "123")
+    @Schema(description = "Número exterior: solo dígitos, hasta 10", example = "123")
     @NotBlank(message = "El número exterior es obligatorio")
-    @Size(max = 20, message = "El número exterior no puede superar los 20 caracteres")
-    @Pattern(regexp = TEXTO_SEGURO, message = "El número exterior contiene caracteres no permitidos (control, < o >)")
+    @Pattern(regexp = "^[0-9]{1,10}$", message = "El número exterior solo admite dígitos (hasta 10)")
     private String numeroExterior;
 
     @Schema(description = "Número interior opcional", example = "A")

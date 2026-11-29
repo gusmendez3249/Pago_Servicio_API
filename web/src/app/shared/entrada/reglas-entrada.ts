@@ -4,7 +4,9 @@
  */
 export type TipoEntrada =
   | 'digitos'
+  | 'telefono'
   | 'nombre'
+  | 'nombreSimple'
   | 'curp'
   | 'rfc'
   | 'correo'
@@ -41,9 +43,33 @@ function importe(v: string, enteros: number): string {
   return `${parteEntera}.${resto.join('').slice(0, 2)}`;
 }
 
+/**
+ * Quita prefijos de México que sobran cuando se pega o se autocompleta el número: +52, 52, +52 1 (formato
+ * anterior de celulares) y 044/045. Solo actúa si hay más de 10 dígitos, así que un número normal nunca se recorta.
+ */
+export function quitarPrefijoMexico(digitos: string): string {
+  if (digitos.length <= 10) return digitos;
+  if (digitos.length === 13 && /^521/.test(digitos)) return digitos.slice(3);
+  if (digitos.length === 13 && /^04[45]/.test(digitos)) return digitos.slice(3);
+  if (digitos.length === 12 && digitos.startsWith('52')) return digitos.slice(2);
+  return digitos;
+}
+
+/** Celular de 10 dígitos agrupado como se dicta: 418 123 4567. */
+export function agruparTelefono(v: string): string {
+  let d = quitarPrefijoMexico(v.replace(/\D/g, ''));
+  // Si escribe el prefijo a mano (52…, 044…), se espera a que termine para quitarlo en vez de recortar el número
+  if (d.length > 10 && d.length < 13 && /^(52|04)/.test(d)) return d;
+  d = d.slice(0, 10);
+  return [d.slice(0, 3), d.slice(3, 6), d.slice(6)].filter(Boolean).join(' ');
+}
+
 export const REGLAS: Record<TipoEntrada, Regla> = {
   digitos: { permitido: /[0-9]/, maximo: 10 },
-  nombre: { permitido: new RegExp(`[${LETRA} ]`), maximo: 50, ajustar: espaciosSimples },
+  telefono: { permitido: /[0-9 +()-]/, maximo: 16, ajustar: agruparTelefono },
+  nombre: { permitido: new RegExp(`[${LETRA} ]`), maximo: 60, ajustar: espaciosSimples },
+  /** Un solo nombre por campo: letras sin espacios. */
+  nombreSimple: { permitido: new RegExp(`[${LETRA}]`), maximo: 62 },
   curp: { permitido: /[A-Z0-9]/, maximo: 18, mayusculas: true },
   rfc: { permitido: /[A-ZÑ&0-9]/, maximo: 13, mayusculas: true },
   correo: {

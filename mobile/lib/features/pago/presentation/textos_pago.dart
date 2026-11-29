@@ -64,19 +64,19 @@ abstract final class TextosPago {
   static const String intentarDeNuevo = 'Intentar de nuevo';
   static const String entendido = 'Entendido';
 
-  // PIN
-  static String pinIncorrecto(int? intentos) {
-    if (intentos == null || intentos <= 0) {
-      return 'PIN incorrecto. Inténtalo de nuevo.';
-    }
-    if (intentos == 1) return 'PIN incorrecto. Te queda 1 intento.';
-    return 'PIN incorrecto. Te quedan $intentos intentos.';
+  // Autorización (contraseña + código de la app autenticadora)
+  static String autorizacionIncorrecta(int? intentos) {
+    const base = 'La contraseña o el código no son correctos.';
+    if (intentos == null || intentos <= 0) return '$base Inténtalo de nuevo.';
+    if (intentos == 1) return '$base Te queda 1 intento.';
+    return '$base Te quedan $intentos intentos.';
   }
 
-  static const String pinBloqueadoTitulo = 'PIN bloqueado';
-  static const String pinBloqueadoMensaje =
-      'Por seguridad bloqueamos tu PIN por 15 minutos. No se hizo ningún '
-      'cargo.';
+  static const String autorizacionBloqueadaTitulo =
+      'Pagos pausados por seguridad';
+  static const String autorizacionBloqueadaMensaje =
+      'Hubo varios intentos con datos incorrectos, así que pausamos tus pagos '
+      '15 minutos. No se hizo ningún cargo.';
 
   // Saldo
   static const String saldoInsuficienteTitulo = 'Saldo insuficiente';
@@ -122,7 +122,9 @@ abstract final class TextosPago {
   static const String importeEtiqueta = 'Importe de tu recibo';
   static const String continuar = 'Continuar';
   static const String revisarPago = 'Revisar pago';
-  static const String notaPin = 'Te pediremos tu PIN para confirmar.';
+  static const String notaAutorizacion =
+      'Para confirmar te pediremos tu contraseña y el código de tu app '
+      'autenticadora.';
   static const String detallePago = 'Detalle del pago';
   static const String tuPago = 'Tu pago';
   static const String importeAPagar = 'Importe a pagar';
@@ -146,13 +148,21 @@ abstract final class TextosPago {
   static const String copiarNumeroOperacion = 'Copiar número';
   static const String estadoExitoso = 'Pago realizado';
   static const String estadoPendiente = 'Pendiente de confirmar';
-  static const String estadoRechazado = 'No aplicado';
+  static const String estadoRechazado = 'Operación rechazada';
+  static const String importeRechazo = 'Importe';
+  static const String mensaje = 'Mensaje';
+  static const String numeroAutorizacion = 'Número de autorización';
+  static const String upc = 'UPC';
+  static const String fechaPago = 'Fecha del pago';
+  static const String aclaraciones = 'Aclaraciones';
   static const String cambiarDatos = 'Cambiar datos';
   static const String cancelar = 'Cancelar';
   static const String confirmarPago = 'Confirmar pago';
   static const String confirmaTuPago = 'Confirma tu pago';
-  static const String ingresaPin = 'PIN de 4 dígitos';
-  static const String pinEtiqueta = 'PIN';
+  static const String passwordEtiqueta = 'Tu contraseña';
+  static const String codigoEtiqueta = 'Código de tu app autenticadora';
+  static const String escribePassword = 'Escribe tu contraseña.';
+  static const String codigoSeisDigitos = 'El código tiene 6 dígitos.';
   static const String totalEtiqueta = 'Total';
   static const String importeResumen = 'Importe';
   static const String cuentaCargo = 'Cuenta de cargo';

@@ -47,7 +47,7 @@ class PagoServicioControllerIntegrationTest {
     private static final String LLAVE = "3f1c2a9e-7b4d-4c1e-9a2b-5d6e7f8a9b0c";
     private static final String VALIDO = """
             {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":false,
-             "telefono":"4181234567","twoFA":"1234"}""";
+             "telefono":"4181234567","password":"Clave#2026x","codigoAutenticador":"123456"}""";
 
     private final PagoServicioService pagoServicioService = mock(PagoServicioService.class);
     private final ConciliacionPagoService conciliacionPagoService = mock(ConciliacionPagoService.class);
@@ -114,57 +114,57 @@ class PagoServicioControllerIntegrationTest {
     @ValueSource(strings = {
             // campos extra
             """
-            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":false,"telefono":"4181234567","twoFA":"1234","saldo":1}""",
+            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":false,"telefono":"4181234567","password":"Clave#2026x","codigoAutenticador":"123456","saldo":1}""",
             // numCuenta: longitud, letras, número
             """
-            {"numCuenta":"69542904118","idSer":1,"idProd":2,"monto":100.50,"esReferencia":false,"telefono":"4181234567","twoFA":"1234"}""",
+            {"numCuenta":"69542904118","idSer":1,"idProd":2,"monto":100.50,"esReferencia":false,"telefono":"4181234567","password":"Clave#2026x","codigoAutenticador":"123456"}""",
             """
-            {"numCuenta":"69542904118A","idSer":1,"idProd":2,"monto":100.50,"esReferencia":false,"telefono":"4181234567","twoFA":"1234"}""",
+            {"numCuenta":"69542904118A","idSer":1,"idProd":2,"monto":100.50,"esReferencia":false,"telefono":"4181234567","password":"Clave#2026x","codigoAutenticador":"123456"}""",
             """
-            {"numCuenta":695429041188,"idSer":1,"idProd":2,"monto":100.50,"esReferencia":false,"telefono":"4181234567","twoFA":"1234"}""",
+            {"numCuenta":695429041188,"idSer":1,"idProd":2,"monto":100.50,"esReferencia":false,"telefono":"4181234567","password":"Clave#2026x","codigoAutenticador":"123456"}""",
             // ids: texto, decimal, cero, negativo
             """
-            {"numCuenta":"695429041188","idSer":"1","idProd":2,"monto":100.50,"esReferencia":false,"telefono":"4181234567","twoFA":"1234"}""",
+            {"numCuenta":"695429041188","idSer":"1","idProd":2,"monto":100.50,"esReferencia":false,"telefono":"4181234567","password":"Clave#2026x","codigoAutenticador":"123456"}""",
             """
-            {"numCuenta":"695429041188","idSer":1.5,"idProd":2,"monto":100.50,"esReferencia":false,"telefono":"4181234567","twoFA":"1234"}""",
+            {"numCuenta":"695429041188","idSer":1.5,"idProd":2,"monto":100.50,"esReferencia":false,"telefono":"4181234567","password":"Clave#2026x","codigoAutenticador":"123456"}""",
             """
-            {"numCuenta":"695429041188","idSer":1,"idProd":0,"monto":100.50,"esReferencia":false,"telefono":"4181234567","twoFA":"1234"}""",
+            {"numCuenta":"695429041188","idSer":1,"idProd":0,"monto":100.50,"esReferencia":false,"telefono":"4181234567","password":"Clave#2026x","codigoAutenticador":"123456"}""",
             """
-            {"numCuenta":"695429041188","idSer":-1,"idProd":2,"monto":100.50,"esReferencia":false,"telefono":"4181234567","twoFA":"1234"}""",
+            {"numCuenta":"695429041188","idSer":-1,"idProd":2,"monto":100.50,"esReferencia":false,"telefono":"4181234567","password":"Clave#2026x","codigoAutenticador":"123456"}""",
             // monto: texto, 3 decimales, cero, negativo, excesivo, ausente
             """
-            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":"100.50","esReferencia":false,"telefono":"4181234567","twoFA":"1234"}""",
+            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":"100.50","esReferencia":false,"telefono":"4181234567","password":"Clave#2026x","codigoAutenticador":"123456"}""",
             """
-            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.505,"esReferencia":false,"telefono":"4181234567","twoFA":"1234"}""",
+            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.505,"esReferencia":false,"telefono":"4181234567","password":"Clave#2026x","codigoAutenticador":"123456"}""",
             """
-            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":0,"esReferencia":false,"telefono":"4181234567","twoFA":"1234"}""",
+            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":0,"esReferencia":false,"telefono":"4181234567","password":"Clave#2026x","codigoAutenticador":"123456"}""",
             """
-            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":-5,"esReferencia":false,"telefono":"4181234567","twoFA":"1234"}""",
+            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":-5,"esReferencia":false,"telefono":"4181234567","password":"Clave#2026x","codigoAutenticador":"123456"}""",
             """
-            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100000.00,"esReferencia":false,"telefono":"4181234567","twoFA":"1234"}""",
+            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100000.00,"esReferencia":false,"telefono":"4181234567","password":"Clave#2026x","codigoAutenticador":"123456"}""",
             """
-            {"numCuenta":"695429041188","idSer":1,"idProd":2,"esReferencia":false,"telefono":"4181234567","twoFA":"1234"}""",
+            {"numCuenta":"695429041188","idSer":1,"idProd":2,"esReferencia":false,"telefono":"4181234567","password":"Clave#2026x","codigoAutenticador":"123456"}""",
             // bandera como texto
             """
-            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":"false","telefono":"4181234567","twoFA":"1234"}""",
+            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":"false","telefono":"4181234567","password":"Clave#2026x","codigoAutenticador":"123456"}""",
             // teléfono: corto, letras, número, ausente, junto con referencia
             """
-            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":false,"telefono":"418123456","twoFA":"1234"}""",
+            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":false,"telefono":"418123456","password":"Clave#2026x","codigoAutenticador":"123456"}""",
             """
-            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":false,"telefono":"41812345AB","twoFA":"1234"}""",
+            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":false,"telefono":"41812345AB","password":"Clave#2026x","codigoAutenticador":"123456"}""",
             """
-            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":false,"telefono":4181234567,"twoFA":"1234"}""",
+            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":false,"telefono":4181234567,"password":"Clave#2026x","codigoAutenticador":"123456"}""",
             """
-            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":false,"twoFA":"1234"}""",
+            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":false,"password":"Clave#2026x","codigoAutenticador":"123456"}""",
             """
-            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":false,"telefono":"4181234567","reference":"ABC","twoFA":"1234"}""",
+            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":false,"telefono":"4181234567","reference":"ABC","password":"Clave#2026x","codigoAutenticador":"123456"}""",
             // referencia: con espacios, vacía, con símbolos
             """
-            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":true,"reference":"001 234","idValidacion":"3f1c2a9e-7b4d-4c1e-9a2b-5d6e7f8a9b0c","twoFA":"1234"}""",
+            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":true,"reference":"001 234","idValidacion":"3f1c2a9e-7b4d-4c1e-9a2b-5d6e7f8a9b0c","password":"Clave#2026x","codigoAutenticador":"123456"}""",
             """
-            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":true,"reference":"","idValidacion":"3f1c2a9e-7b4d-4c1e-9a2b-5d6e7f8a9b0c","twoFA":"1234"}""",
+            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":true,"reference":"","idValidacion":"3f1c2a9e-7b4d-4c1e-9a2b-5d6e7f8a9b0c","password":"Clave#2026x","codigoAutenticador":"123456"}""",
             """
-            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":true,"reference":"0012'--","idValidacion":"3f1c2a9e-7b4d-4c1e-9a2b-5d6e7f8a9b0c","twoFA":"1234"}""",
+            {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":true,"reference":"0012'--","idValidacion":"3f1c2a9e-7b4d-4c1e-9a2b-5d6e7f8a9b0c","password":"Clave#2026x","codigoAutenticador":"123456"}""",
             // PIN: 5 dígitos, letras, número, ausente
             """
             {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":false,"telefono":"4181234567","twoFA":"12345"}""",
@@ -269,13 +269,13 @@ class PagoServicioControllerIntegrationTest {
     private static final String ID_VALIDACION = "3f1c2a9e-7b4d-4c1e-9a2b-5d6e7f8a9b0c";
     private static final String POR_REFERENCIA = """
             {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":true,
-             "reference":"0012345678","idValidacion":"%s","twoFA":"1234"}""";
+             "reference":"0012345678","idValidacion":"%s","password":"Clave#2026x","codigoAutenticador":"123456"}""";
 
     @Test
     void referenciaSinIdValidacion_400Codigo1SinLlegarAlServicio() throws Exception {
         pagar("""
                 {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":true,
-                 "reference":"0012345678","twoFA":"1234"}""")
+                 "reference":"0012345678","password":"Clave#2026x","codigoAutenticador":"123456"}""")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.codigo").value(1))
                 .andExpect(jsonPath("$.data[0].campo").value("idValidacion"));

@@ -30,6 +30,7 @@ class AuthServiceInactividadTest {
     @Mock private PasswordEncoderUtil passwordEncoderUtil;
     @Spy private TransactionTemplate transactionTemplate = new TransactionTemplate(mock(PlatformTransactionManager.class));
 
+    @Mock private com.proyecto.servicios.service.autenticador.AutenticadorService autenticadorService;
     @InjectMocks private AuthService authService;
 
     private static UsuarioLoginEntity usuario(String username, LocalDateTime ultimaActividad) {
@@ -58,11 +59,16 @@ class AuthServiceInactividadTest {
         UsuarioLoginEntity juan = usuario("juan", LocalDateTime.now().minusMinutes(30));
         when(usuarioLoginRepository.findByUsername("juan")).thenReturn(Optional.of(juan));
         when(passwordEncoderUtil.matches("Clave#123", "hash")).thenReturn(true);
+        when(autenticadorService.prepararSegundoFactor(juan)).thenReturn(
+                com.proyecto.servicios.dto.onboarding.SegundoFactorResponse.builder().tipo("AUTENTICADOR"));
 
         authService.login(LoginRequest.builder().bandera(1).username("juan").password("Clave#123").build());
 
         verify(usuarioLoginRepository, atLeast(2)).save(juan);
-        assertTrue(juan.getIsLoggedIn(), "tras expirar la anterior se abre la sesión nueva");
+        // La sesión inactiva se cerró; la nueva se abre hasta validar el código del autenticador
+        assertFalse(juan.getIsLoggedIn());
+        assertNull(juan.getTokenHash());
+        assertNotNull(juan.getDesafioHash());
     }
 
     @Test

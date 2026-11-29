@@ -35,14 +35,21 @@ describe('interpretación de respuestas de pago', () => {
     expect(interpretarPago(falla(422, dto({ estatus: 'RECHAZADA', motivo: 'ALGO_NUEVO' })))).toMatchObject({ motivo: 'RECHAZADO_PROVEEDOR' });
   });
 
-  it('403 PIN_INCORRECTO conserva intentos; otros 403 son genéricos', () => {
-    expect(interpretarPago(falla(403, { motivo: 'PIN_INCORRECTO', intentosRestantes: 2 }))).toEqual({ tipo: 'pinIncorrecto', intentosRestantes: 2 });
-    expect(interpretarPago(falla(403, { motivo: 'PIN_INCORRECTO' }))).toEqual({ tipo: 'pinIncorrecto', intentosRestantes: null });
+  it('403 AUTORIZACION_INCORRECTA conserva intentos; SIN_AUTENTICADOR tiene su salida; otros 403 son genéricos', () => {
+    expect(interpretarPago(falla(403, { motivo: 'AUTORIZACION_INCORRECTA', intentosRestantes: 2 }))).toEqual({
+      tipo: 'autorizacionIncorrecta',
+      intentosRestantes: 2,
+    });
+    expect(interpretarPago(falla(403, { motivo: 'AUTORIZACION_INCORRECTA' }))).toEqual({
+      tipo: 'autorizacionIncorrecta',
+      intentosRestantes: null,
+    });
+    expect(interpretarPago(falla(403, { motivo: 'SIN_AUTENTICADOR' }))).toEqual({ tipo: 'sinAutenticador' });
     expect(interpretarPago(falla(403, { motivo: 'SIN_PIN' })).tipo).toBe('generico');
   });
 
   it('423, 428, 400 saldo, 5xx, 401, red y otros', () => {
-    expect(interpretarPago(falla(423, { motivo: 'PIN_BLOQUEADO', minutosBloqueo: 15 })).tipo).toBe('pinBloqueado');
+    expect(interpretarPago(falla(423, { motivo: 'AUTORIZACION_BLOQUEADA', minutosBloqueo: 15 })).tipo).toBe('autorizacionBloqueada');
     expect(interpretarPago(falla(428, { motivo: 'VALIDACION_REQUERIDA' })).tipo).toBe('validacionRequerida');
     expect(interpretarPago(falla(400, { motivo: 'SALDO_INSUFICIENTE_CUENTA' })).tipo).toBe('saldoInsuficiente');
     expect(interpretarPago(falla(400, { motivo: 'MONTO_NO_PERMITIDO' })).tipo).toBe('generico');

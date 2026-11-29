@@ -13,17 +13,68 @@ final RegExp patronCurp = RegExp(
   '^[A-Z]{4}[0-9]{2}$_mesDia[HM]$_entidades[B-DF-HJ-NP-TV-Z]{3}[A-Z0-9][0-9]\$',
 );
 final RegExp patronRfc = RegExp('^[A-ZÑ&]{3,4}[0-9]{2}$_mesDia[A-Z0-9]{3}\$');
+
+/// Igual que el backend: el usuario no empieza, termina ni repite puntos; las
+/// etiquetas del dominio no empiezan ni terminan en guion; el dominio de nivel
+/// superior es solo de letras (2 a 24). El backend además verifica el dominio.
 final RegExp patronCorreo = RegExp(
-  r'^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$',
+  r'^(?=.{6,100}$)(?=[^@]{1,64}@)[A-Za-z0-9_%+-]+(\.[A-Za-z0-9_%+-]+)*'
+  r'@([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,24}$',
 );
 final RegExp patronUsuario = RegExp(r'^[A-Za-z0-9._-]{3,50}$');
+
+const Map<String, String> _sinAcentoUsuario = {
+  'á': 'a', 'é': 'e', 'í': 'i', 'ó': 'o', 'ú': 'u', 'ü': 'u', 'ñ': 'n', //
+  'à': 'a', 'è': 'e', 'ì': 'i', 'ò': 'o', 'ù': 'u',
+};
+
+String _letrasUsuario(String texto) {
+  final b = StringBuffer();
+  for (final c in texto.toLowerCase().split('')) {
+    b.write(_sinAcentoUsuario[c] ?? c);
+  }
+  final letras = b.toString().replaceAll(RegExp(r'[^a-z]'), '');
+  return letras.length > 20 ? letras.substring(0, 20) : letras;
+}
+
+/// Usuario que se asigna: nombre.apellidopaterno (sin acentos, la ñ como n,
+/// máximo 20 letras cada parte). Misma regla que el backend; si ya está
+/// ocupado, el backend le agrega un número.
+String usuarioBase(String nombre, String apellidoPaterno) {
+  final n = _letrasUsuario(nombre);
+  final a = _letrasUsuario(apellidoPaterno);
+  return n.isEmpty || a.isEmpty ? '' : '$n.$a';
+}
 final RegExp patronTextoSeguro = RegExp(r'^[^<>\x00-\x1f\x7f]*$');
 
 const String _diccionarioCurp = '0123456789ABCDEFGHIJKLMNÑOPQRSTUVWXYZ';
 
-bool nombreValido(String valor) {
+/// Nombres: uno por campo, sin espacios, de 2 a 62 letras.
+const int nombreMin = 2;
+const int nombreMax = 62;
+
+/// Apellidos: de 3 a 60 caracteres (límite del apellido en el registro de
+/// contribuyentes del SAT); admiten espacios ("De la Cruz").
+const int apellidoMin = 3;
+const int apellidoMax = 60;
+
+/// Calle: hasta 60 caracteres.
+const int calleMax = 60;
+
+final RegExp patronNombreSimple = RegExp('^[$_letras]+\$');
+
+bool nombreSimpleValido(String valor) {
   final v = valor.trim();
-  return v.length >= 3 && v.length <= 50 && patronNombre.hasMatch(v);
+  return v.length >= nombreMin &&
+      v.length <= nombreMax &&
+      patronNombreSimple.hasMatch(v);
+}
+
+bool apellidoValido(String valor) {
+  final v = valor.trim();
+  return v.length >= apellidoMin &&
+      v.length <= apellidoMax &&
+      patronNombre.hasMatch(v);
 }
 
 /// Dígito verificador oficial de la CURP.
@@ -95,15 +146,4 @@ bool passwordValida(String v) {
       RegExp('[0-9]').hasMatch(v) &&
       RegExp(r'[!-/:-@\[-`{-~]').hasMatch(v) &&
       !RegExp(r'[\s\x00-\x1f\x7f]').hasMatch(v);
-}
-
-/// PIN trivial: todos iguales (1111) o consecutivos (1234, 4321).
-bool pinTrivial(String pin) {
-  if (!RegExp(r'^\d{4}$').hasMatch(pin)) return false;
-  final d = pin.split('').map(int.parse).toList();
-  bool todos(bool Function(int i) f) =>
-      [for (var i = 1; i < 4; i++) f(i)].every((x) => x);
-  return todos((i) => d[i] == d[0]) ||
-      todos((i) => d[i] == d[i - 1] + 1) ||
-      todos((i) => d[i] == d[i - 1] - 1);
 }

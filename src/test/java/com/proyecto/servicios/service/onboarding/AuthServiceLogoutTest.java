@@ -39,7 +39,8 @@ class AuthServiceLogoutTest {
     void setUp() {
         TransactionTemplate transactionTemplate = new TransactionTemplate(mock(PlatformTransactionManager.class));
         sesionService = new SesionService(usuarioLoginRepository, transactionTemplate);
-        authService = new AuthService(usuarioLoginRepository, passwordEncoderUtil, transactionTemplate, sesionService);
+        authService = new AuthService(usuarioLoginRepository, passwordEncoderUtil, transactionTemplate, sesionService,
+                mock(com.proyecto.servicios.service.autenticador.AutenticadorService.class));
 
         usuario = UsuarioLoginEntity.builder().id(1L).username("juan").rol("CLIENTE")
                 .cliente(ClienteEntity.builder().id(10L).activo(true).build())

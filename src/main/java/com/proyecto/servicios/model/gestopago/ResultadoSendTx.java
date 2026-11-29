@@ -33,7 +33,12 @@ public record ResultadoSendTx(Desenlace desenlace, String codigo, String texto, 
     }
 
     public static ResultadoSendTx rechazada(String codigo, String texto) {
-        return new ResultadoSendTx(Desenlace.RECHAZADA, codigo, texto, null, null);
+        return rechazada(codigo, texto, null);
+    }
+
+    /** Rechazo con los datos que haya devuelto el proveedor (p. ej. NUM_AUTORIZACION = -1). */
+    public static ResultadoSendTx rechazada(String codigo, String texto, DatosProveedor datos) {
+        return new ResultadoSendTx(Desenlace.RECHAZADA, codigo, texto, null, datos);
     }
 
     public static ResultadoSendTx noEnviada(ErrorCode error) {

@@ -11,19 +11,21 @@ import {
   SalidaPago,
   SolicitudPago,
 } from '../../domain/models/pago';
+import type { Autorizacion } from '../../domain/models/pago';
 import {
   ErrorImporte,
   ErrorTelefono,
   INTERVALOS_SONDEO_MS,
   NO_ENCONTRADO_MAXIMO,
   calcularResumen,
-  esPinValido,
+  esCodigoValido,
+  esPasswordValida,
   motivoRechazoDe,
   soloDigitos,
   validarImporte,
   validarTelefono,
 } from '../../domain/models/pago-reglas';
-import { textoPinIncorrecto } from '../../domain/models/mensajes-pago';
+import { textoAutorizacionIncorrecta } from '../../domain/models/mensajes-pago';
 import {
   ConsultarEstadoPagoUseCase,
   ObtenerCuentasUseCase,
@@ -41,7 +43,7 @@ export type EstadoPago =
   | 'pendiente'
   | 'error';
 
-export type MotivoError = 'SIN_CUENTA' | 'PIN_BLOQUEADO' | 'VALIDACION_EXPIRADA' | 'GENERICO';
+export type MotivoError = 'SIN_CUENTA' | 'AUTORIZACION_BLOQUEADA' | 'VALIDACION_EXPIRADA' | 'GENERICO';
 
 /** Intervalos de sondeo (ms desde que se entra a `pendiente`); inyectables para pruebas. */
 export const INTERVALOS_SONDEO = new InjectionToken<readonly number[]>('INTERVALOS_SONDEO', {
@@ -66,7 +68,7 @@ export interface ContextoPago {
 export type DestinoReintento = 'referencia' | 'captura';
 
 /**
- * Máquina de estados del pago. Singleton en memoria. El PIN nunca se guarda aquí: llega como argumento de
+ * Máquina de estados del pago. Singleton en memoria. La contraseña y el código nunca se guardan aquí: llegan como argumento de
  * `confirmar` y solo vive en la solicitud en vuelo. Nada se persiste en ningún storage.
  */
 @Injectable({ providedIn: 'root' })
@@ -88,7 +90,7 @@ export class PagoStore {
   private readonly _importeMonto = signal<number | null>(null);
   private readonly _errorTelefono = signal<ErrorTelefono | null>(null);
   private readonly _errorImporte = signal<ErrorImporte | null>(null);
-  private readonly _intentosPin = signal<{ restantes: number | null } | null>(null);
+  private readonly _intentosAutorizacion = signal<{ restantes: number | null } | null>(null);
   private readonly _resultado = signal<ResultadoPago | null>(null);
   private readonly _totalFinal = signal<number | null>(null);
   private readonly _motivoRechazo = signal<MotivoRechazo>('RECHAZADO_PROVEEDOR');
@@ -155,9 +157,9 @@ export class PagoStore {
   /** Valor mostrable de lo que se paga: referencia o teléfono capturado. */
   readonly destinoPago = computed(() => (this._modoTelefono() ? this._telefono() : (this._referencia()?.referencia ?? '')));
 
-  readonly avisoPin = computed(() => {
-    const intentos = this._intentosPin();
-    return intentos === null ? null : textoPinIncorrecto(intentos.restantes);
+  readonly avisoAutorizacion = computed(() => {
+    const intentos = this._intentosAutorizacion();
+    return intentos === null ? null : textoAutorizacionIncorrecta(intentos.restantes);
   });
 
   /** Total con el que se muestra el resultado (el del comprobante o, si falta, el calculado antes de limpiar). */
@@ -222,28 +224,34 @@ export class PagoStore {
     this.llave = nuevaIdempotencyKey();
   }
 
-  /** "Pagar" del resumen: abre la confirmación con PIN. */
+  /** "Pagar" del resumen: abre la confirmación (contraseña + código del autenticador). */
   pagar(): void {
     const r = this.resumen();
     if (this._estado() !== 'resumen' || r === null || r.saldoInsuficiente) return;
-    this._intentosPin.set(null);
+    this._intentosAutorizacion.set(null);
     this._estado.set('confirmando');
   }
 
   cancelarConfirmacion(): void {
     if (this._estado() !== 'confirmando' || this.enVuelo) return;
-    this._intentosPin.set(null);
+    this._intentosAutorizacion.set(null);
     this._estado.set('resumen');
   }
 
   /** Solo se acepta desde `confirmando` y sin petición en vuelo: el doble envío es imposible. */
-  async confirmar(pin: string): Promise<void> {
-    if (this._estado() !== 'confirmando' || this.enVuelo || !esPinValido(pin)) return;
-    const solicitud = this.armarSolicitud(pin);
+  async confirmar(autorizacion: Autorizacion): Promise<void> {
+    if (
+      this._estado() !== 'confirmando' ||
+      this.enVuelo ||
+      !esPasswordValida(autorizacion.password) ||
+      !esCodigoValido(autorizacion.codigo)
+    )
+      return;
+    const solicitud = this.armarSolicitud(autorizacion);
     const llave = this.llave;
     if (solicitud === null || llave === null) return;
     this.enVuelo = true;
-    this._intentosPin.set(null);
+    this._intentosAutorizacion.set(null);
     this._estado.set('procesando');
     const gen = this.generacion;
     try {
@@ -260,13 +268,13 @@ export class PagoStore {
     return this.consultar();
   }
 
-  /** Tras comprobar que el pago no llegó: pide el PIN otra vez con LA MISMA llave. */
+  /** Tras comprobar que el pago no llegó: pide la autorización otra vez con LA MISMA llave. */
   reintentarPago(): void {
     if (this._estado() !== 'pendiente' || !this._noLlego() || this.llave === null) return;
     this.detenerSondeo();
     this._noLlego.set(false);
     this._sinConexion.set(false);
-    this._intentosPin.set(null);
+    this._intentosAutorizacion.set(null);
     this._estado.set('confirmando');
   }
 
@@ -294,7 +302,7 @@ export class PagoStore {
     this._sinConexion.set(false);
     this._producto.set(null);
     this._referencia.set(null);
-    this._intentosPin.set(null);
+    this._intentosAutorizacion.set(null);
     this.enVuelo = false;
     this._estado.set('preparando');
   }
@@ -319,11 +327,11 @@ export class PagoStore {
     this._upc.set(null);
     this._noLlego.set(false);
     this._sinConexion.set(false);
-    this._intentosPin.set(null);
+    this._intentosAutorizacion.set(null);
     this.enVuelo = false;
   }
 
-  /** Borra PIN (nunca guardado), llave, comprobante de referencia, teléfono, importe y cuenta completa. */
+  /** Borra la autorización (nunca guardada), llave, comprobante de referencia, teléfono, importe y cuenta completa. */
   private limpiarSensibles(): void {
     this.llave = null;
     this._cuentas.set([]);
@@ -342,12 +350,12 @@ export class PagoStore {
     this._estado.set('resumen');
   }
 
-  private armarSolicitud(pin: string): SolicitudPago | null {
+  private armarSolicitud(autorizacion: Autorizacion): SolicitudPago | null {
     const producto = this._producto();
     const cuenta = this.cuentaElegida();
     const total = this.total();
     if (producto === null || cuenta === null || total === null) return null;
-    const base = { numCuenta: cuenta.numCuenta, idSer: producto.idSer, idProd: producto.idProd, monto: total, twoFA: pin };
+    const base = { numCuenta: cuenta.numCuenta, idSer: producto.idSer, idProd: producto.idProd, monto: total, password: autorizacion.password, codigoAutenticador: autorizacion.codigo };
     if (this._modoTelefono()) return { ...base, esReferencia: false, telefono: this._telefono() };
     const ref = this._referencia();
     if (ref === null) return null;
@@ -366,12 +374,15 @@ export class PagoStore {
         this._motivoRechazo.set(salida.motivo);
         this.terminar('rechazado', salida.pago);
         return;
-      case 'pinIncorrecto':
-        this._intentosPin.set({ restantes: salida.intentosRestantes });
+      case 'autorizacionIncorrecta':
+        this._intentosAutorizacion.set({ restantes: salida.intentosRestantes });
         this._estado.set('confirmando');
         return;
-      case 'pinBloqueado':
-        this.terminarConError('PIN_BLOQUEADO');
+      case 'autorizacionBloqueada':
+        this.terminarConError('AUTORIZACION_BLOQUEADA');
+        return;
+      case 'sinAutenticador':
+        this.terminarConError('GENERICO');
         return;
       case 'validacionRequerida':
         this.terminarConError('VALIDACION_EXPIRADA');

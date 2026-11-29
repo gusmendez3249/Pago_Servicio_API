@@ -244,7 +244,7 @@ public class SendTxServiceImpl implements SendTxService {
             return ResultadoSendTx.indeterminada(codigo, texto, ErrorCode.TIMEOUT_ERROR);
         }
         log.warn("Pago rechazado por GestoPago. upc={} codigo={} texto={}", upc, codigo, paraLog(texto));
-        return ResultadoSendTx.rechazada(codigo, texto);
+        return ResultadoSendTx.rechazada(codigo, texto, respuesta.datos());
     }
 
     /** Texto del proveedor para el registro interno: recortado y en una sola línea. Nunca se devuelve al cliente. */

@@ -58,9 +58,50 @@ public class UsuarioLoginEntity {
     @Column(name = "token_expira")
     private LocalDateTime tokenExpira;
 
+    /** Secreto TOTP de la app autenticadora, cifrado con AES-256-GCM (ver CifradorTotp). Nunca en claro. */
+    @Column(name = "totp_secreto", length = 255)
+    @ToString.Exclude
+    private String totpSecreto;
+
+    /** El usuario ya confirmó su app autenticadora con un código válido. */
+    @Column(name = "totp_activo", nullable = false)
+    @Builder.Default
+    private Boolean totpActivo = false;
+
+    /** Último intervalo TOTP (30 s) aceptado: el mismo código no se puede usar dos veces. */
+    @Column(name = "totp_ultimo_paso")
+    private Long totpUltimoPaso;
+
+    /** SHA-256 del desafío del segundo paso del inicio de sesión (el desafío en claro no se guarda). */
+    @Column(name = "desafio_hash", length = 64)
+    @ToString.Exclude
+    private String desafioHash;
+
+    @Column(name = "desafio_expira")
+    private LocalDateTime desafioExpira;
+
+    @Column(name = "desafio_intentos", nullable = false)
+    @Builder.Default
+    private Integer desafioIntentos = 0;
+
+    /** Intentos fallidos al autorizar pagos con contraseña + código del autenticador. */
+    @Column(name = "autorizacion_intentos", nullable = false)
+    @Builder.Default
+    private Integer autorizacionIntentos = 0;
+
+    @Column(name = "autorizacion_bloqueada_hasta")
+    private LocalDateTime autorizacionBloqueadaHasta;
+
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "cliente_id", referencedColumnName = "id")
     private ClienteEntity cliente;
+
+    /** Descarta el desafío pendiente del inicio de sesión. */
+    public void descartarDesafio() {
+        this.desafioHash = null;
+        this.desafioExpira = null;
+        this.desafioIntentos = 0;
+    }
 
     /** Cierra la sesión: el token vigente deja de servir de inmediato. No persiste; quien llama guarda la entidad. */
     public void cerrarSesion() {

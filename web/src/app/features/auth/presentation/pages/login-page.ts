@@ -1,6 +1,6 @@
 import { Entrada } from '../../../../shared/entrada/entrada.directive';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { ChangeDetectionStrategy, Component, ElementRef, effect, inject, signal, viewChild } from '@angular/core';
+import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { inicioDe } from '../../../../core/guards/auth.guard';
 import { SessionStore } from '../../../../core/session/session-store';
@@ -29,6 +29,81 @@ export class LoginPage {
     username: new FormControl('', { nonNullable: true, validators: validadoresUsuario }),
     password: new FormControl('', { nonNullable: true, validators: validadoresPassword }),
   });
+
+  /** Segundo paso: código de 6 dígitos de la app autenticadora. */
+  protected readonly formularioCodigo = new FormGroup({
+    codigo: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.pattern(/^[0-9]{6}$/)],
+    }),
+  });
+
+  protected readonly claveCopiada = signal(false);
+  private readonly campoCodigo = viewChild<ElementRef<HTMLInputElement>>('campoCodigo');
+
+  constructor() {
+    // Al pasar al segundo paso el foco va directo al campo del código
+    effect(() => {
+      if (this.store.segundoFactor()) {
+        queueMicrotask(() => this.campoCodigo()?.nativeElement.focus());
+      }
+    });
+  }
+
+  protected get codigo() {
+    return this.formularioCodigo.controls.codigo;
+  }
+
+  /** Error en vivo del código: aparece en cuanto se escribe algo que no son 6 dígitos. */
+  protected mensajeCodigoCampo(): string | null {
+    if (!this.codigo.dirty && !this.codigo.touched) return null;
+    if (this.codigo.errors?.['required']) return 'Escribe el código que muestra tu app.';
+    if (this.codigo.errors?.['pattern']) return 'El código tiene 6 dígitos.';
+    return null;
+  }
+
+  /** Clave en grupos de 4 para copiarla a mano sin errores. */
+  protected claveAgrupada(secreto: string): string {
+    return secreto.replace(/(.{4})/g, '$1 ').trim();
+  }
+
+  protected async copiarClave(secreto: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(secreto);
+      this.claveCopiada.set(true);
+      setTimeout(() => this.claveCopiada.set(false), 2500);
+    } catch {
+      // Sin permiso de portapapeles: la clave sigue visible para escribirla a mano
+    }
+  }
+
+  /** Con los 6 dígitos completos se verifica solo, sin tener que pulsar el botón. */
+  protected alEscribirCodigo(): void {
+    if (this.store.mensajeError()) this.store.mensajeError.set(null);
+    if (/^[0-9]{6}$/.test(this.codigo.value)) {
+      void this.verificar();
+    }
+  }
+
+  protected async verificar(): Promise<void> {
+    if (this.store.estado() === 'verificando') return;
+    if (this.formularioCodigo.invalid) {
+      this.formularioCodigo.markAllAsTouched();
+      return;
+    }
+    const exito = await this.store.verificarCodigo(this.codigo.value);
+    this.codigo.reset('');
+    if (exito) {
+      await this.router.navigate([inicioDe(this.sesion.rol())]);
+    } else {
+      this.campoCodigo()?.nativeElement.focus();
+    }
+  }
+
+  protected volver(): void {
+    this.codigo.reset('');
+    this.store.volverAContrasena();
+  }
 
   protected get username() {
     return this.formulario.controls.username;
@@ -67,10 +142,8 @@ export class LoginPage {
       return;
     }
 
-    const exito = await this.store.iniciarSesion(this.formulario.getRawValue());
+    // Con la contraseña correcta se pasa al segundo paso (código de la app autenticadora)
+    await this.store.iniciarSesion(this.formulario.getRawValue());
     this.password.reset('');
-    if (exito) {
-      await this.router.navigate([inicioDe(this.sesion.rol())]);
-    }
   }
 }

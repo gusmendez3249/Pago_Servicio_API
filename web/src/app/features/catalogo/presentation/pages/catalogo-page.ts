@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { SessionStore } from '../../../../core/session/session-store';
 import { RouterLink } from '@angular/router';
 import { Banner } from '../../../../shared/ui/banner/banner';
@@ -7,7 +7,9 @@ import { Icono } from '../../../../shared/ui/icono/icono';
 import { CatalogoFiltros } from '../components/catalogo-filtros';
 import { ServicioCard } from '../components/servicio-card';
 import { CatalogoStore } from '../store/catalogo.store';
-import { claveProducto } from '../../domain/models/producto-reglas';
+import { claveProducto, formatoMoneda } from '../../domain/models/producto-reglas';
+import { CuentaCliente } from '../../../pago/domain/models/pago';
+import { ObtenerCuentasUseCase } from '../../../pago/domain/use-cases/pago.use-cases';
 
 @Component({
   selector: 'app-catalogo-page',
@@ -29,7 +31,27 @@ export class CatalogoPage {
     return `Hola, ${nombre.charAt(0).toLocaleUpperCase('es-MX')}${nombre.slice(1).toLocaleLowerCase('es-MX')}`;
   });
 
+  private readonly obtenerCuentas = inject(ObtenerCuentasUseCase);
+  private readonly cuentas = signal<CuentaCliente[] | 'cargando' | 'error'>('cargando');
+
+  /** Saldo con el que cuenta: el de su cuenta o la suma si tiene varias. */
+  protected readonly saldo = computed<{ estado: 'cargando' | 'error' | 'listo'; total: string; detalle: string }>(() => {
+    const c = this.cuentas();
+    if (c === 'cargando' || c === 'error') return { estado: c, total: '', detalle: '' };
+    const total = c.reduce((suma, cuenta) => suma + cuenta.saldo, 0);
+    const detalle =
+      c.length === 0 ? 'Aún no tienes cuentas activas' : c.length === 1 ? `Cuenta ${c[0].numCuentaEnmascarada}` : `En ${c.length} cuentas`;
+    return { estado: 'listo', total: formatoMoneda(total), detalle };
+  });
+
   constructor() {
     void this.store.cargar();
+    void this.cargarSaldo();
+  }
+
+  protected async cargarSaldo(): Promise<void> {
+    this.cuentas.set('cargando');
+    const salida = await this.obtenerCuentas.ejecutar();
+    this.cuentas.set(salida.tipo === 'cuentas' ? salida.cuentas : 'error');
   }
 }

@@ -3,6 +3,7 @@ import { REGLAS, TipoEntrada, limpiarEntrada } from './reglas-entrada';
 
 const MODO_TECLADO: Partial<Record<TipoEntrada, string>> = {
   digitos: 'numeric',
+  telefono: 'tel',
   importe: 'decimal',
   correo: 'email',
 };

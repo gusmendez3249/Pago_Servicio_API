@@ -5,6 +5,10 @@ import { SessionStore } from '../../../../core/session/session-store';
 import { Producto } from '../../domain/models/producto';
 import { CatalogoRepository } from '../../domain/repository/catalogo-repository';
 import { CatalogoPage } from './catalogo-page';
+import { PagoRepository } from '../../../pago/domain/repository/pago-repository';
+import { SalidaCuentas } from '../../../pago/domain/models/pago';
+
+let cuentas: () => Promise<SalidaCuentas> = async () => ({ tipo: 'cuentas', cuentas: [] });
 
 function producto(i: number, extra: Partial<Producto> = {}): Producto {
   return {
@@ -27,6 +31,7 @@ describe('CatalogoPage (conteo de productos)', () => {
       providers: [
         provideRouter([]),
         { provide: AuthRepository, useValue: {} },
+        { provide: PagoRepository, useValue: { cuentasMias: () => cuentas() } },
         { provide: CatalogoRepository, useValue: { obtenerProductos: async () => ({ ok: true, data: productos, mensaje: '', httpStatus: 200 }) } },
       ],
     });
@@ -40,5 +45,51 @@ describe('CatalogoPage (conteo de productos)', () => {
     expect(el.querySelectorAll('ul.lista > li').length).toBe(14);
     expect(el.textContent).toContain('14 servicios encontrados');
     TestBed.inject(SessionStore).cerrar();
+  });
+});
+
+describe('CatalogoPage (saldo en el inicio)', () => {
+  async function pintar(salida: SalidaCuentas) {
+    cuentas = async () => salida;
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        { provide: AuthRepository, useValue: {} },
+        { provide: PagoRepository, useValue: { cuentasMias: () => cuentas() } },
+        { provide: CatalogoRepository, useValue: { obtenerProductos: async () => ({ ok: true, data: [], mensaje: '', httpStatus: 200 }) } },
+      ],
+    });
+    const f = TestBed.createComponent(CatalogoPage);
+    await f.whenStable();
+    f.detectChanges();
+    await f.whenStable();
+    f.detectChanges();
+    return f.nativeElement as HTMLElement;
+  }
+
+  it('muestra el saldo disponible y la cuenta', async () => {
+    const el = await pintar({ tipo: 'cuentas', cuentas: [{ numCuenta: '720269438052', numCuentaEnmascarada: '********8052', saldo: 1250.5 }] });
+    expect(el.textContent).toContain('Saldo disponible');
+    expect(el.querySelector('[data-prueba=saldo]')?.textContent).toContain('1,250.50');
+    expect(el.textContent).toContain('Cuenta ********8052');
+    expect(el.textContent).not.toContain('720269438052');
+  });
+
+  it('con varias cuentas suma el saldo', async () => {
+    const el = await pintar({
+      tipo: 'cuentas',
+      cuentas: [
+        { numCuenta: '1', numCuentaEnmascarada: '****1', saldo: 100 },
+        { numCuenta: '2', numCuentaEnmascarada: '****2', saldo: 50.25 },
+      ],
+    });
+    expect(el.querySelector('[data-prueba=saldo]')?.textContent).toContain('150.25');
+    expect(el.textContent).toContain('En 2 cuentas');
+  });
+
+  it('si falla lo dice con un texto amigable y deja reintentar', async () => {
+    const el = await pintar({ tipo: 'generico' });
+    expect(el.textContent).toContain('No pudimos cargar tu saldo.');
+    expect(el.textContent).toContain('Reintentar');
   });
 });

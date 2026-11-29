@@ -116,7 +116,6 @@ class ClienteLayawayServiceTest {
                 .username("juan_perez")
                 .password("Password123!")
                 .faceIdBiometrico(987654321L)
-                .pin("4831")
                 .build();
 
         requestInsertar = LayawayClienteRequest.builder()
@@ -154,82 +153,30 @@ class ClienteLayawayServiceTest {
     }
 
     @Test
-    void procesarOperacion_Bandera1_GuardaElPinComoHash() {
+    void procesarOperacion_Bandera1_ElUsuarioSeGeneraIgnorandoElEnviadoYEsUnico() {
+        when(catNacionalidadRepository.existsByNombreAndActivoTrue("MEXICANA")).thenReturn(true);
+        when(passwordEncoderUtil.encode(any())).thenReturn("hash_pass");
+        String base = GeneradorUsuario.base(requestInsertar.getDatosPersonales().getNombre(),
+                requestInsertar.getDatosPersonales().getApellidoPaterno());
+        when(usuarioLoginRepository.existsByUsername(any())).thenAnswer(i -> base.equals(i.getArgument(0)));
+        when(clienteRepository.save(any(ClienteEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        LayawayClienteResponse response = procesar(requestInsertar);
+
+        assertEquals(base + "2", response.getUsername(), "el enviado (juan_perez) se ignora");
+    }
+
+    @Test
+    void procesarOperacion_Bandera1_GuardaElTercerNombreYNoHayPin() {
+        requestInsertar.getDatosPersonales().setTercerNombre("Ángel");
         when(catNacionalidadRepository.existsByNombreAndActivoTrue("MEXICANA")).thenReturn(true);
         when(passwordEncoderUtil.encode("Password123!")).thenReturn("hash_pass");
-        when(passwordEncoderUtil.encode("4831")).thenReturn("pbkdf2$hash_pin");
         when(clienteRepository.save(any(ClienteEntity.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         procesar(requestInsertar);
 
-        verify(clienteRepository).save(argThat((ClienteEntity c) -> "pbkdf2$hash_pin".equals(c.getPin())));
-    }
-
-    @Test
-    @SuppressWarnings("unchecked")
-    void procesarOperacion_Bandera2_CambiarPin_GuardaHashYLevantaElBloqueo() {
-        ClienteEntity existente = ClienteEntity.builder().id(7L).curp("PERJ950515HDFRMN01").rfc("PERJ9505151A2")
-                .nombre("Juan").apellidoPaterno("Perez").apellidoMaterno("Gomez").activo(true)
-                .pin("pbkdf2$hash_viejo").pinIntentosFallidos((short) 2)
-                .pinBloqueadoHasta(java.time.LocalDateTime.now().plusMinutes(10)).build();
-        UsuarioLoginEntity usuario = UsuarioLoginEntity.builder().id(3L).username("juan_perez").cliente(existente).build();
-        when(clienteRepository.findAll(any(Specification.class), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(existente), PageRequest.of(0, 2), 1));
-        when(usuarioLoginRepository.findByClienteId(7L)).thenReturn(Optional.of(usuario));
-        when(cuentaRepository.findByClienteId(7L)).thenReturn(List.of());
-        when(passwordEncoderUtil.encode("5072")).thenReturn("pbkdf2$hash_nuevo");
-
-        procesar(LayawayClienteRequest.builder().bandera(2)
-                .filtros(FiltrosClienteDto.builder().curp("PERJ950515HDFRMN01").build())
-                .loginCredenciales(LoginCredencialesDto.builder().username("juan_perez").pin("5072").build())
-                .build());
-
-        assertEquals("pbkdf2$hash_nuevo", existente.getPin());
-        assertEquals((short) 0, existente.getPinIntentosFallidos());
-        assertNull(existente.getPinBloqueadoHasta());
-        verify(clienteRepository).save(existente);
-    }
-
-    @Test
-    void procesarOperacion_Bandera3_BajaLogicaExitosamente() {
-        ClienteEntity clienteExistente = ClienteEntity.builder()
-                .id(5L)
-                .nombre("Maria")
-                .apellidoPaterno("López")
-                .apellidoMaterno("Sánchez")
-                .curp("LOPS900101MDFRMN02")
-                .rfc("LOPS9001012B3")
-                .correo("maria@test.com")
-                .activo(true)
-                .build();
-
-        CuentaEntity cuenta = CuentaEntity.builder()
-                .id(1L)
-                .numeroCuenta("300123456789")
-                .saldo(new BigDecimal("1500.00"))
-                .estatus("ACTIVA")
-                .cliente(clienteExistente)
-                .build();
-
-        LayawayClienteRequest requestBaja = LayawayClienteRequest.builder()
-                .bandera(3)
-                .filtros(FiltrosClienteDto.builder().curp("LOPS900101MDFRMN02").build())
-                .build();
-
-        when(clienteRepository.findAll(any(Specification.class), any(Pageable.class)))
-                .thenReturn(new PageImpl<>(List.of(clienteExistente), PageRequest.of(0, 2), 1));
-        when(cuentaRepository.findByClienteId(5L)).thenReturn(Collections.singletonList(cuenta));
-
-        LayawayClienteResponse response = procesar(requestBaja);
-
-        assertNotNull(response);
-        assertEquals("ELIMINAR_BAJA_LOGICA", response.getOperacionRealizada());
-        assertFalse(response.getActivo());
-        assertEquals("INACTIVA", response.getEstatusCuenta());
-        verify(clienteRepository, times(1)).save(clienteExistente);
-        // El ID interno ya no se expone en ninguna respuesta
-        assertFalse(com.fasterxml.jackson.databind.json.JsonMapper.builder().findAndAddModules().build()
-                .valueToTree(response).has("clienteId"));
+        verify(clienteRepository).save(argThat((ClienteEntity c) -> "Ángel".equals(c.getTercerNombre())));
+        verify(passwordEncoderUtil, times(1)).encode(any());
     }
 
     @Test

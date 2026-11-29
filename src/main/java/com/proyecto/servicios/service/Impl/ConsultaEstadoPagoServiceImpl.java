@@ -130,7 +130,7 @@ public class ConsultaEstadoPagoServiceImpl implements ConsultaEstadoPagoService 
         }
         if (CODIGO_NO_APLICADA.equals(codigo)) {
             log.info("confirmTx: el proveedor NO aplicó el pago. upc={}", upc);
-            return Optional.of(ResultadoSendTx.rechazada(codigo, texto));
+            return Optional.of(ResultadoSendTx.rechazada(codigo, texto, respuesta.datos()));
         }
         log.warn("confirmTx sin resultado definitivo. upc={} codigo={} texto={}", upc, codigo, SendTxServiceImpl.paraLog(texto));
         return Optional.empty();

@@ -1,4 +1,5 @@
 import '../../../../core/http/result.dart';
+import '../../domain/entities/segundo_factor.dart';
 import '../../domain/entities/sesion_usuario.dart';
 import '../../domain/repositories/auth_repository.dart';
 import '../datasources/auth_remote_datasource.dart';
@@ -11,13 +12,22 @@ class AuthRepositoryImpl implements AuthRepository {
   final AuthRemoteDataSource _remoto;
 
   @override
-  Future<Result<SesionUsuario>> iniciarSesion({
+  Future<Result<SegundoFactor>> iniciarSesion({
     required String username,
     required String password,
-  }) async {
-    final Result<LoginResponseModel> resultado = await _remoto.login(
+  }) {
+    return _remoto.login(
       LoginRequestModel(username: username, password: password),
     );
+  }
+
+  @override
+  Future<Result<SesionUsuario>> verificarCodigo({
+    required String desafio,
+    required String codigo,
+  }) async {
+    final Result<LoginResponseModel> resultado =
+        await _remoto.verificar(desafio: desafio, codigo: codigo);
     if (resultado is Failure) return resultado;
     final ok = resultado as Ok<LoginResponseModel>;
     return Ok<SesionUsuario>(

@@ -1,5 +1,6 @@
 package com.proyecto.servicios.service.onboarding;
 
+import com.proyecto.servicios.service.autenticador.AutenticadorService;
 import com.proyecto.servicios.dto.onboarding.DetalleErrorPago;
 import com.proyecto.servicios.dto.onboarding.PagoServicioRequest;
 import com.proyecto.servicios.dto.onboarding.PagoServicioResponse;
@@ -48,7 +49,7 @@ class PagoServicioSprint3Test {
     @Mock private SesionService sesionService;
     @Mock private CuentaRepository cuentaRepository;
     @Mock private TransaccionPagoService transaccionPagoService;
-    @Mock private PinClienteService pinClienteService;
+    @Mock private AutenticadorService autenticadorService;
     @Mock private CatalogoPagoService catalogoPagoService;
     @Mock private ComprobanteReferenciaService comprobanteReferenciaService;
     @Mock private SendTxService sendTxService;
@@ -61,13 +62,13 @@ class PagoServicioSprint3Test {
 
     @BeforeEach
     void setUp() {
-        service = new PagoServicioService(sesionService, cuentaRepository, transaccionPagoService, pinClienteService,
+        service = new PagoServicioService(sesionService, cuentaRepository, transaccionPagoService, autenticadorService,
                 catalogoPagoService, comprobanteReferenciaService, sendTxService,
                 new PagoServicioMapper(cifradoService, new com.proyecto.servicios.service.CatalogoPresentacionService("http://img", new com.proyecto.servicios.config.CatalogoProperties())), new MotivoRechazoProveedor("05", "02"), "", "America/Mexico_City");
         cuenta = CuentaEntity.builder().id(5L).numeroCuenta("695429041188").estatus("ACTIVA")
                 .saldo(new BigDecimal("1000.00")).cliente(ClienteEntity.builder().id(10L).activo(true).build()).build();
         request = PagoServicioRequest.builder().numCuenta("695429041188").idSer(1).idProd(2).monto(MONTO)
-                .esReferencia(false).telefono("4181234567").twoFA("1234").build();
+                .esReferencia(false).telefono("4181234567").password("Clave#2026x").codigoAutenticador("123456").build();
     }
 
     private ProductoPostgresEntity producto() {
@@ -259,7 +260,7 @@ class PagoServicioSprint3Test {
         assertEquals(EstatusTransaccionPago.RECHAZADA, data.getEstatus());
         assertEquals(MotivoPago.REFERENCIA_INVALIDA, data.getMotivo());
         assertEquals("ABCDE12345", data.getUpc());
-        verifyNoInteractions(sendTxService, pinClienteService, comprobanteReferenciaService);
+        verifyNoInteractions(sendTxService, autenticadorService, comprobanteReferenciaService);
     }
 
     @Test

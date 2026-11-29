@@ -12,6 +12,7 @@ export interface SolicitudRegistro {
   datosPersonales: {
     nombre: string;
     segundoNombre?: string;
+    tercerNombre?: string;
     apellidoPaterno: string;
     apellidoMaterno: string;
     fechaNacimiento: string;
@@ -32,8 +33,23 @@ export interface SolicitudRegistro {
     codigoPostal: string;
     pais: string;
   };
-  informacionLaboral: { ocupacion: string; empresa: string; ingresoMensual: number };
-  loginCredenciales: { username: string; password: string; pin: string };
+  informacionLaboral: { ocupacion: string; empresa: string; rangoIngreso: string };
+  /** El usuario lo genera el backend a partir del nombre. */
+  loginCredenciales: { password: string };
+}
+
+/** Estado, municipio y colonias de un código postal (catálogo SEPOMEX). */
+export interface CodigoPostal {
+  codigoPostal: string;
+  estado: string;
+  municipio: string;
+  colonias: string[];
+}
+
+/** Rango de ingreso mensual del catálogo. */
+export interface RangoIngreso {
+  codigo: string;
+  etiqueta: string;
 }
 
 export interface CuentaCreada {
@@ -50,6 +66,18 @@ export class RegistroApi {
 
   nacionalidades(): Promise<Result<Nacionalidad[]>> {
     return this.api.get<Nacionalidad[]>('/api/v1/cat/nacionalidades');
+  }
+
+  ocupaciones(): Promise<Result<string[]>> {
+    return this.api.get<string[]>('/api/v1/cat/ocupaciones');
+  }
+
+  rangosIngreso(): Promise<Result<RangoIngreso[]>> {
+    return this.api.get<RangoIngreso[]>('/api/v1/cat/rangos-ingreso');
+  }
+
+  codigoPostal(cp: string): Promise<Result<CodigoPostal>> {
+    return this.api.get<CodigoPostal>(`/api/v1/cp/${encodeURIComponent(cp)}`, { timeoutMs: 10_000 });
   }
 
   registrar(solicitud: SolicitudRegistro): Promise<Result<CuentaCreada>> {

@@ -69,7 +69,7 @@ describe('páginas del historial', () => {
       pago: el('U1', { estatus: 'RECHAZADA', motivo: 'REFERENCIA_INVALIDA', folio: 'F9' }),
     }));
     const t = await pintar(DetallePagoPage);
-    for (const s of ['Comprobante', 'No aplicado', 'No se reconoció la referencia. Revísala en tu recibo.', 'Folio', 'F9', 'Volver a mis pagos'])
+    for (const s of ['Comprobante', 'Operación rechazada', 'No se reconoció la referencia. Revísala en tu recibo.', 'UPC', 'U1', 'Volver a mis pagos'])
       expect(t).toContain(s);
     expect(t).not.toContain('Consultar de nuevo');
   });

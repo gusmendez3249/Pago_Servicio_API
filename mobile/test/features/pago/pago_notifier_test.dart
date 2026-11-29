@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:gesto_pago_mobile/core/http/result.dart';
 import 'package:gesto_pago_mobile/features/pago/domain/entities/comprobante_pago.dart';
 import 'package:gesto_pago_mobile/features/pago/domain/entities/producto_pago.dart';
+import 'package:gesto_pago_mobile/features/pago/domain/entities/solicitud_pago.dart';
 import 'package:gesto_pago_mobile/features/pago/domain/usecases/pago_usecases.dart';
 import 'package:gesto_pago_mobile/features/pago/presentation/providers/pago_notifier.dart';
 import 'package:gesto_pago_mobile/features/pago/presentation/providers/pago_state.dart';
@@ -76,13 +77,16 @@ class _Entorno {
     notifier.capturarTelefono('5512345678', '5512345678');
   }
 
-  Future<void> pagarConPin([String pin = '1234']) async {
+  Future<void> pagarConCodigo([String codigo = '123456']) async {
     notifier.pedirConfirmacion();
-    await notifier.confirmar(pin);
+    await notifier.confirmar(_aut(codigo));
   }
 
   void cerrar() => notifier.dispose();
 }
+
+Autorizacion _aut([String codigo = '123456']) =>
+    Autorizacion(password: 'Clave#2026x', codigo: codigo);
 
 Future<void> _esperar(bool Function() condicion) async {
   for (var i = 0; i < 200 && !condicion(); i++) {
@@ -100,7 +104,8 @@ void main() {
       t.cerrar();
     });
 
-    test('teléfono: captura dos veces y pasa al resumen con el precio', () async {
+    test('teléfono: captura dos veces y pasa al resumen con el precio',
+        () async {
       final t = _Entorno(RepoPagoFalso());
       await t.notifier.iniciar(_telefono);
       expect(t.e.fase, FasePago.capturandoDatos);
@@ -118,7 +123,8 @@ void main() {
       t.cerrar();
     });
 
-    test('referencia EN_LINEA: total = montoAPagar, directo al resumen', () async {
+    test('referencia EN_LINEA: total = montoAPagar, directo al resumen',
+        () async {
       final t = _Entorno(RepoPagoFalso());
       await t.notifier.iniciar(_cfe, datosReferencia: _datos());
       expect(t.e.fase, FasePago.resumen);
@@ -127,7 +133,8 @@ void main() {
       t.cerrar();
     });
 
-    test('referencia SOLO_FORMATO: captura el importe una vez con sus límites', () async {
+    test('referencia SOLO_FORMATO: captura el importe una vez con sus límites',
+        () async {
       final t = _Entorno(RepoPagoFalso());
       await t.notifier.iniciar(
         _cfe,
@@ -161,12 +168,14 @@ void main() {
     test('doble confirmar produce una sola petición', () async {
       final repo = RepoPagoFalso()
         ..compuertaPago = Completer<void>()
-        ..respuestasPago = [ok200(comprobante(EstatusPago.confirmada, folio: 'F1'))];
+        ..respuestasPago = [
+          ok200(comprobante(EstatusPago.confirmada, folio: 'F1'))
+        ];
       final t = _Entorno(repo);
       await t.hastaResumenTelefono();
       t.notifier.pedirConfirmacion();
-      final a = t.notifier.confirmar('1234');
-      final b = t.notifier.confirmar('1234');
+      final a = t.notifier.confirmar(_aut('123400'));
+      final b = t.notifier.confirmar(_aut('123400'));
       expect(t.e.fase, FasePago.procesando);
       expect(t.e.enVuelo, isTrue);
       repo.compuertaPago!.complete();
@@ -181,35 +190,40 @@ void main() {
         ..respuestasPago = [ok200(comprobante(EstatusPago.confirmada))];
       final t = _Entorno(repo);
       await t.hastaResumenTelefono();
-      await t.notifier.confirmar('1234');
+      await t.notifier.confirmar(_aut('123400'));
       expect(repo.pagos, isEmpty);
       t.cerrar();
     });
 
     test('envía la solicitud correcta y la llave del resumen', () async {
       final repo = RepoPagoFalso()
-        ..respuestasPago = [ok200(comprobante(EstatusPago.confirmada, folio: 'F1'))];
+        ..respuestasPago = [
+          ok200(comprobante(EstatusPago.confirmada, folio: 'F1'))
+        ];
       final t = _Entorno(repo);
       await t.hastaResumenTelefono();
-      await t.pagarConPin('4321');
+      await t.pagarConCodigo('432100');
       final s = repo.pagos.single;
       expect(s.numCuenta, '695429041188');
       expect(s.telefono, '5512345678');
       expect(s.reference, isNull);
       expect(s.monto, 100);
-      expect(s.twoFA, '4321');
+      expect(s.password, 'Clave#2026x');
+      expect(s.codigoAutenticador, '432100');
       expect(repo.llaves.single, 'llave-1');
       t.cerrar();
     });
 
-    test('200 CONFIRMADA: exitoso con folio y se borran los datos sensibles', () async {
+    test('200 CONFIRMADA: exitoso con folio y se borran los datos sensibles',
+        () async {
       final repo = RepoPagoFalso()
         ..respuestasPago = [
-          ok200(comprobante(EstatusPago.confirmada, folio: 'F123', pinServicio: 'ABCD-1234')),
+          ok200(comprobante(EstatusPago.confirmada,
+              folio: 'F123', pinServicio: 'ABCD-1234')),
         ];
       final t = _Entorno(repo);
       await t.notifier.iniciar(_cfe, datosReferencia: _datos());
-      await t.pagarConPin();
+      await t.pagarConCodigo();
       expect(t.e.fase, FasePago.exitoso);
       expect(t.e.comprobante!.folio, 'F123');
       expect(t.e.comprobante!.pinServicio, 'ABCD-1234');
@@ -228,12 +242,13 @@ void main() {
         ..respuestasPago = [
           fallo(
             422,
-            comprobante: comprobante(EstatusPago.rechazada, motivo: MotivoPago.referenciaInvalida),
+            comprobante: comprobante(EstatusPago.rechazada,
+                motivo: MotivoPago.referenciaInvalida),
           ),
         ];
       final t = _Entorno(repo);
       await t.notifier.iniciar(_cfe, datosReferencia: _datos());
-      await t.pagarConPin();
+      await t.pagarConCodigo();
       expect(t.e.fase, FasePago.rechazado);
       expect(t.e.motivoRechazo, MotivoPago.referenciaInvalida);
       expect(t.e.idValidacion, isEmpty);
@@ -241,12 +256,13 @@ void main() {
       t.cerrar();
     });
 
-    test('503 sin motivo: pendiente con la misma llave y consulta por llave', () async {
+    test('503 sin motivo: pendiente con la misma llave y consulta por llave',
+        () async {
       final repo = RepoPagoFalso()..respuestasPago = [fallo(503)];
       final t = _Entorno(repo);
       await t.hastaResumenTelefono();
       final llave = t.e.llave;
-      await t.pagarConPin();
+      await t.pagarConCodigo();
       expect(t.e.fase, FasePago.pendiente);
       expect(t.e.llave, llave);
       expect(t.e.motivoRechazo, isNull);
@@ -255,10 +271,12 @@ void main() {
 
     test('503 con PROVEEDOR_NO_DISPONIBLE: rechazado', () async {
       final repo = RepoPagoFalso()
-        ..respuestasPago = [fallo(503, motivo: MotivoPago.proveedorNoDisponible)];
+        ..respuestasPago = [
+          fallo(503, motivo: MotivoPago.proveedorNoDisponible)
+        ];
       final t = _Entorno(repo);
       await t.hastaResumenTelefono();
-      await t.pagarConPin();
+      await t.pagarConCodigo();
       expect(t.e.fase, FasePago.rechazado);
       expect(t.e.motivoRechazo, MotivoPago.proveedorNoDisponible);
       t.cerrar();
@@ -266,10 +284,12 @@ void main() {
 
     test('rechazado en teléfono: reiniciar da llave nueva', () async {
       final repo = RepoPagoFalso()
-        ..respuestasPago = [fallo(503, motivo: MotivoPago.proveedorNoDisponible)];
+        ..respuestasPago = [
+          fallo(503, motivo: MotivoPago.proveedorNoDisponible)
+        ];
       final t = _Entorno(repo);
       await t.hastaResumenTelefono();
-      await t.pagarConPin();
+      await t.pagarConCodigo();
       await t.notifier.reiniciar();
       expect(t.e.fase, FasePago.capturandoDatos);
       t.notifier.capturarTelefono('5512345678', '5512345678');
@@ -277,28 +297,30 @@ void main() {
       t.cerrar();
     });
 
-    test('PIN incorrecto: vuelve a confirmando conservando resumen y llave', () async {
+    test(
+        'autorización incorrecta: vuelve a confirmando conservando resumen y llave',
+        () async {
       final repo = RepoPagoFalso()
         ..respuestasPago = [
-          fallo(403, motivo: MotivoPago.pinIncorrecto, intentos: 2),
+          fallo(403, motivo: MotivoPago.autorizacionIncorrecta, intentos: 2),
           ok200(comprobante(EstatusPago.confirmada, folio: 'F1')),
         ];
       final t = _Entorno(repo);
       await t.hastaResumenTelefono();
-      await t.pagarConPin('0000');
+      await t.pagarConCodigo('000000');
       expect(t.e.fase, FasePago.confirmando);
-      expect(t.e.avisoPin, isTrue);
+      expect(t.e.avisoAutorizacion, isTrue);
       expect(t.e.intentosRestantes, 2);
       expect(t.e.llave, 'llave-1');
       expect(t.e.total, 100);
       expect(t.e.enVuelo, isFalse);
-      await t.notifier.confirmar('1234');
+      await t.notifier.confirmar(_aut('123400'));
       expect(repo.llaves, ['llave-1', 'llave-1']);
       expect(t.e.fase, FasePago.exitoso);
       t.cerrar();
     });
 
-    test('cancelar el PIN vuelve al resumen', () async {
+    test('cancelar la confirmación vuelve al resumen', () async {
       final t = _Entorno(RepoPagoFalso());
       await t.hastaResumenTelefono();
       t.notifier.pedirConfirmacion();
@@ -307,14 +329,16 @@ void main() {
       t.cerrar();
     });
 
-    test('423: error PIN_BLOQUEADO, fin del flujo', () async {
+    test('423: autorizaciones bloqueadas, fin del flujo', () async {
       final repo = RepoPagoFalso()
-        ..respuestasPago = [fallo(423, motivo: MotivoPago.pinBloqueado)];
+        ..respuestasPago = [
+          fallo(423, motivo: MotivoPago.autorizacionBloqueada)
+        ];
       final t = _Entorno(repo);
       await t.hastaResumenTelefono();
-      await t.pagarConPin();
+      await t.pagarConCodigo();
       expect(t.e.fase, FasePago.error);
-      expect(t.e.error, ErrorPago.pinBloqueado);
+      expect(t.e.error, ErrorPago.autorizacionBloqueada);
       expect(t.e.cuentas, isEmpty);
       t.cerrar();
     });
@@ -324,19 +348,23 @@ void main() {
         ..respuestasPago = [fallo(428, motivo: MotivoPago.validacionRequerida)];
       final t = _Entorno(repo);
       await t.notifier.iniciar(_cfe, datosReferencia: _datos());
-      await t.pagarConPin();
+      await t.pagarConCodigo();
       expect(t.e.error, ErrorPago.validacionExpirada);
       expect(t.terminados, 1);
       t.cerrar();
     });
 
-    test('400 saldo insuficiente: resumen con saldo refrescado y Pagar deshabilitado', () async {
+    test(
+        '400 saldo insuficiente: resumen con saldo refrescado y Pagar deshabilitado',
+        () async {
       final repo = RepoPagoFalso()
-        ..respuestasPago = [fallo(400, motivo: MotivoPago.saldoInsuficienteCuenta)];
+        ..respuestasPago = [
+          fallo(400, motivo: MotivoPago.saldoInsuficienteCuenta)
+        ];
       final t = _Entorno(repo);
       await t.hastaResumenTelefono();
       repo.cuentas = const [cuentaPobre];
-      await t.pagarConPin();
+      await t.pagarConCodigo();
       await _esperar(() => t.e.cuentas.first.saldo == 10);
       expect(t.e.fase, FasePago.resumen);
       expect(t.e.cuentas.first.saldo, 10);
@@ -351,7 +379,7 @@ void main() {
         final repo = RepoPagoFalso()..respuestasPago = [fallo(s)];
         final t = _Entorno(repo);
         await t.hastaResumenTelefono();
-        await t.pagarConPin();
+        await t.pagarConCodigo();
         expect(t.e.error, ErrorPago.generico, reason: '$s');
         t.cerrar();
       }
@@ -359,7 +387,8 @@ void main() {
   });
 
   group('pendiente y sondeo', () {
-    test('timeout: pendiente sin upc, consulta por llave y NUNCA llave nueva', () async {
+    test('timeout: pendiente sin upc, consulta por llave y NUNCA llave nueva',
+        () async {
       final repo = RepoPagoFalso()
         ..respuestasPago = [sinRed]
         ..respuestasEstado = [
@@ -368,19 +397,21 @@ void main() {
         ];
       final t = _Entorno(repo);
       await t.hastaResumenTelefono();
-      await t.pagarConPin();
+      await t.pagarConCodigo();
       expect(t.e.fase, FasePago.pendiente);
       expect(t.e.sinConexion, isTrue);
       expect(t.e.upc, isNull);
       await _esperar(() => t.e.fase == FasePago.exitoso);
       expect(t.e.fase, FasePago.exitoso);
       expect(t.e.comprobante!.folio, 'F9');
-      expect(repo.consultas.every((c) => c.upc == null && c.llave == 'llave-1'), isTrue);
+      expect(repo.consultas.every((c) => c.upc == null && c.llave == 'llave-1'),
+          isTrue);
       expect(repo.pagos, hasLength(1));
       t.cerrar();
     });
 
-    test('202 con upc que pasa a CONFIRMADA en el sondeo muestra folio', () async {
+    test('202 con upc que pasa a CONFIRMADA en el sondeo muestra folio',
+        () async {
       final repo = RepoPagoFalso()
         ..respuestasPago = [ok202(comprobante(EstatusPago.indeterminada))]
         ..respuestasEstado = [
@@ -389,7 +420,7 @@ void main() {
         ];
       final t = _Entorno(repo);
       await t.hastaResumenTelefono();
-      await t.pagarConPin();
+      await t.pagarConCodigo();
       expect(t.e.fase, FasePago.pendiente);
       expect(t.e.upc, 'K3J9X0A7ZQ');
       expect(t.e.sondeando, isTrue);
@@ -405,40 +436,50 @@ void main() {
       final repo = RepoPagoFalso()
         ..respuestasPago = [ok202(comprobante(EstatusPago.indeterminada))]
         ..respuestasEstado = [
-          ok200(comprobante(EstatusPago.rechazada, motivo: MotivoPago.rechazadoProveedor)),
+          ok200(comprobante(EstatusPago.rechazada,
+              motivo: MotivoPago.rechazadoProveedor)),
         ];
       final t = _Entorno(repo);
       await t.hastaResumenTelefono();
-      await t.pagarConPin();
+      await t.pagarConCodigo();
       await _esperar(() => t.e.fase == FasePago.rechazado);
       expect(t.e.fase, FasePago.rechazado);
       t.cerrar();
     });
 
-    test('agotadas las consultas queda pendiente sin sondear; consultar de nuevo reanuda', () async {
+    test(
+        'agotadas las consultas queda pendiente sin sondear; consultar de nuevo reanuda',
+        () async {
       final repo = RepoPagoFalso()
         ..respuestasPago = [ok202(comprobante(EstatusPago.pendiente))]
         ..respuestasEstado = [ok200(comprobante(EstatusPago.pendiente))];
       final t = _Entorno(repo);
       await t.hastaResumenTelefono();
-      await t.pagarConPin();
+      await t.pagarConCodigo();
       await _esperar(() => !t.e.sondeando);
       expect(t.e.fase, FasePago.pendiente);
       expect(t.e.sondeando, isFalse);
       expect(repo.consultas, hasLength(3));
-      repo.respuestasEstado = [ok200(comprobante(EstatusPago.confirmada, folio: 'F5'))];
+      repo.respuestasEstado = [
+        ok200(comprobante(EstatusPago.confirmada, folio: 'F5'))
+      ];
       await t.notifier.consultarDeNuevo();
       expect(t.e.fase, FasePago.exitoso);
       t.cerrar();
     });
 
-    test('tres 404 por llave: no llegó; reintentar pide PIN y usa la MISMA llave', () async {
+    test(
+        'tres 404 por llave: no llegó; reintentar pide PIN y usa la MISMA llave',
+        () async {
       final repo = RepoPagoFalso()
-        ..respuestasPago = [sinRed, ok200(comprobante(EstatusPago.confirmada, folio: 'F2'))]
+        ..respuestasPago = [
+          sinRed,
+          ok200(comprobante(EstatusPago.confirmada, folio: 'F2'))
+        ]
         ..respuestasEstado = [fallo(404, tipo: TipoFallo.noEncontrado)];
       final t = _Entorno(repo);
       await t.hastaResumenTelefono();
-      await t.pagarConPin();
+      await t.pagarConCodigo();
       await _esperar(() => t.e.pagoNoLlego);
       expect(t.e.pagoNoLlego, isTrue);
       expect(t.e.sondeando, isFalse);
@@ -446,7 +487,7 @@ void main() {
 
       t.notifier.reintentarPago();
       expect(t.e.fase, FasePago.confirmando);
-      await t.notifier.confirmar('1234');
+      await t.notifier.confirmar(_aut('123400'));
       expect(repo.llaves, ['llave-1', 'llave-1']);
       expect(t.e.fase, FasePago.exitoso);
       t.cerrar();
@@ -458,7 +499,7 @@ void main() {
         ..respuestasEstado = [fallo(404, tipo: TipoFallo.noEncontrado)];
       final t = _Entorno(repo);
       await t.hastaResumenTelefono();
-      await t.pagarConPin();
+      await t.pagarConCodigo();
       await _esperar(() => t.e.pagoNoLlego);
       t.notifier.reintentarPago();
       t.notifier.cancelarConfirmacion();
@@ -472,10 +513,13 @@ void main() {
         ..respuestasEstado = [ok200(comprobante(EstatusPago.pendiente))];
       final t = _Entorno(
         repo,
-        intervalos: const [Duration(milliseconds: 30), Duration(milliseconds: 60)],
+        intervalos: const [
+          Duration(milliseconds: 30),
+          Duration(milliseconds: 60)
+        ],
       );
       await t.hastaResumenTelefono();
-      await t.pagarConPin();
+      await t.pagarConCodigo();
       t.cerrar();
       await Future<void>.delayed(const Duration(milliseconds: 120));
       expect(repo.consultas, isEmpty);
@@ -486,7 +530,7 @@ void main() {
     final repo = RepoPagoFalso()..respuestasPago = [sinRed];
     final t = _Entorno(repo);
     await t.hastaResumenTelefono();
-    await t.pagarConPin('7391');
+    await t.pagarConCodigo('7391');
     final volcado = [
       t.e.referencia,
       t.e.telefono,

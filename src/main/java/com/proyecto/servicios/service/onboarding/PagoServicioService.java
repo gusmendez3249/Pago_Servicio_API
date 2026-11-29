@@ -21,6 +21,7 @@ import com.proyecto.servicios.mapper.PagoServicioMapper;
 import com.proyecto.servicios.model.gestopago.ResultadoSendTx;
 import com.proyecto.servicios.model.gestopago.SendTxPayload;
 import com.proyecto.servicios.repositorys.onboarding.CuentaRepository;
+import com.proyecto.servicios.service.autenticador.AutenticadorService;
 import com.proyecto.servicios.service.SendTxService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -49,7 +50,7 @@ import java.util.regex.Pattern;
  * 1. Sesión válida (Bearer) de un usuario CLIENTE; los ejecutivos no pagan en nombre de clientes.
  * 2. Idempotency-Key obligatoria: si ya existe, se devuelve el resultado original sin volver a cobrar.
  * 3. La cuenta debe pertenecer al cliente de la sesión, y cliente y cuenta deben estar activos.
- * 4. PIN 2FA con bloqueo por intentos fallidos.
+ * 4. Autorización con contraseña + código de la app autenticadora, con bloqueo por intentos fallidos.
  * 5. Servicio, producto y monto validados contra el catálogo; pago por referencia con comprobante de validación
  *    de un solo uso (ComprobanteReferenciaService), o 428.
  * 6. Reserva del saldo + registro PENDIENTE en una sola transacción (UPDATE condicionado: sin doble gasto).
@@ -76,7 +77,7 @@ public class PagoServicioService {
     private final SesionService sesionService;
     private final CuentaRepository cuentaRepository;
     private final TransaccionPagoService transaccionPagoService;
-    private final PinClienteService pinClienteService;
+    private final AutenticadorService autenticadorService;
     private final CatalogoPagoService catalogoPagoService;
     private final ComprobanteReferenciaService comprobanteReferenciaService;
     private final SendTxService sendTxService;
@@ -88,12 +89,12 @@ public class PagoServicioService {
 
     /** Sin protección hacia el proveedor (pruebas y usos fuera de Spring). */
     public PagoServicioService(SesionService sesionService, CuentaRepository cuentaRepository,
-                               TransaccionPagoService transaccionPagoService, PinClienteService pinClienteService,
+                               TransaccionPagoService transaccionPagoService, AutenticadorService autenticadorService,
                                CatalogoPagoService catalogoPagoService,
                                ComprobanteReferenciaService comprobanteReferenciaService, SendTxService sendTxService,
                                PagoServicioMapper mapper, MotivoRechazoProveedor motivoRechazoProveedor,
                                String unidad, String zona) {
-        this(sesionService, cuentaRepository, transaccionPagoService, pinClienteService, catalogoPagoService,
+        this(sesionService, cuentaRepository, transaccionPagoService, autenticadorService, catalogoPagoService,
                 comprobanteReferenciaService, sendTxService, mapper, motivoRechazoProveedor,
                 ProteccionGestoPago.sinLimites(), unidad, zona);
     }
@@ -103,7 +104,7 @@ public class PagoServicioService {
             SesionService sesionService,
             CuentaRepository cuentaRepository,
             TransaccionPagoService transaccionPagoService,
-            PinClienteService pinClienteService,
+            AutenticadorService autenticadorService,
             CatalogoPagoService catalogoPagoService,
             ComprobanteReferenciaService comprobanteReferenciaService,
             SendTxService sendTxService,
@@ -116,7 +117,7 @@ public class PagoServicioService {
         this.sesionService = sesionService;
         this.cuentaRepository = cuentaRepository;
         this.transaccionPagoService = transaccionPagoService;
-        this.pinClienteService = pinClienteService;
+        this.autenticadorService = autenticadorService;
         this.catalogoPagoService = catalogoPagoService;
         this.comprobanteReferenciaService = comprobanteReferenciaService;
         this.sendTxService = sendTxService;
@@ -148,9 +149,9 @@ public class PagoServicioService {
                 .orElseThrow(() -> new ClienteNoEncontradoException(
                         "No se encontró la cuenta indicada entre las cuentas del cliente.", MotivoPago.CUENTA_NO_ENCONTRADA));
         validarClienteActivo(cuenta);
-        // Producto y monto ANTES del PIN: una petición inválida no debe gastar intentos del PIN
+        // Producto y monto ANTES de la autorización: una petición inválida no debe gastar intentos
         ProductoPostgresEntity producto = catalogoPagoService.validar(request);
-        pinClienteService.verificar(cuenta.getCliente().getId(), request.getTwoFA());
+        autenticadorService.autorizarPago(sesion.usuarioId(), request.getPassword(), request.getCodigoAutenticador());
         // Revisión de saldo ANTES de consumir el comprobante: con saldo insuficiente el usuario no pierde su validación.
         // La protección real contra el doble gasto sigue siendo el UPDATE condicionado de la reserva.
         validarSaldoSuficiente(cuenta, request.getMonto());
@@ -211,6 +212,9 @@ public class PagoServicioService {
                 MotivoPago motivo = motivoRechazoProveedor.deCodigo(resultado.codigo());
                 transaccionPagoService.rechazarYReintegrar(tx.getId(), cuenta.getId(), tx.getMonto(),
                         resultado.codigo(), resultado.texto(), motivo);
+                if (resultado.datos() != null) {
+                    transaccionPagoService.guardarAutorizacionRechazo(tx.getId(), resultado.datos().numAutorizacion());
+                }
                 throw new PagoRechazadoException(MENSAJE_RECHAZADO,
                         responder(tx, cuenta, EstatusTransaccionPago.RECHAZADA, motivo, resultado.codigo()));
             }
@@ -298,7 +302,7 @@ public class PagoServicioService {
         return idempotencyKey.toLowerCase(Locale.ROOT);
     }
 
-    /** SHA-256 de los datos que definen la operación (sin el PIN): detecta reuso de la llave con otro pago. */
+    /** SHA-256 de los datos que definen la operación (sin contraseña ni código): detecta reuso de la llave con otro pago. */
     static String huella(PagoServicioRequest request) {
         String datos = String.join("|",
                 request.getNumCuenta(),
@@ -336,6 +340,7 @@ public class PagoServicioService {
                 .fechaTransaccion(LocalDateTime.now(zona))
                 .nombreServicio(recortar(producto.getServicio(), 150))
                 .nombreProducto(recortar(producto.getProducto(), 150))
+                .leyendaProducto(recortar(producto.getLegend(), 2000))
                 .tipoFront(producto.getTipoFront())
                 .origenMonto(origenMonto)
                 .payloadSendtx(payloadJson)
