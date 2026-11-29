@@ -23,7 +23,8 @@ export interface PagoServicioRequestDto {
   telefono?: string;
   reference?: string;
   idValidacion?: string;
-  twoFA: string;
+  password: string;
+  codigoAutenticador: string;
 }
 
 export interface EstadoPagoRequestDto {
@@ -55,6 +56,10 @@ export interface PagoServicioResponseDto {
   idServicio?: number | null;
   idProducto?: number | null;
   logoUrl?: string | null;
+  fechaEnvio?: string | null;
+  numeroAutorizacion?: string | null;
+  mensajeProveedor?: string | null;
+  leyendaProducto?: string | null;
 }
 
 const texto = (v: unknown): string | null => (typeof v === 'string' && v.trim() !== '' ? v : null);
@@ -113,6 +118,10 @@ export function aPago(dto: unknown): ResultadoPago | null {
     idServicio: numero(d.idServicio),
     idProducto: numero(d.idProducto),
     logoUrl: texto(d.logoUrl),
+    fechaEnvio: texto(d.fechaEnvio),
+    numeroAutorizacion: texto(d.numeroAutorizacion),
+    mensajeProveedor: texto(d.mensajeProveedor),
+    leyendaProducto: texto(d.leyendaProducto),
   };
 }
 

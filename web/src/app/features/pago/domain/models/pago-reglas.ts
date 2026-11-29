@@ -31,8 +31,14 @@ export function validarImporte(texto: string): { ok: true; monto: number } | { o
   return { ok: true, monto };
 }
 
-export function esPinValido(pin: string): boolean {
-  return /^\d{4}$/.test(pin);
+/** Contraseña para autorizar el pago: no vacía y dentro del máximo de la política (72). */
+export function esPasswordValida(password: string): boolean {
+  return password.length > 0 && password.length <= 72;
+}
+
+/** Código de la app autenticadora: exactamente 6 dígitos. */
+export function esCodigoValido(codigo: string): boolean {
+  return /^[0-9]{6}$/.test(codigo);
 }
 
 export interface ResumenPago {

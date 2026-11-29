@@ -5,7 +5,7 @@ import { RouterLink } from '@angular/router';
 import { Logotipo } from '../../../../shared/ui/logotipo/logotipo';
 import { LogoServicio } from '../../../catalogo/presentation/components/logo-servicio';
 import { formatoFechaHora } from '../../../historial/domain/models/historial-reglas';
-import { ETIQUETA_ESTATUS, textoRechazo } from '../../domain/models/mensajes-pago';
+import { ETIQUETA_ESTATUS, textoRechazo, tituloDeRechazo } from '../../domain/models/mensajes-pago';
 import { motivoRechazoDe } from '../../domain/models/pago-reglas';
 import { ResultadoPago } from '../../domain/models/pago';
 
@@ -74,6 +74,22 @@ import { ResultadoPago } from '../../domain/models/pago';
       padding: 0 var(--s-4);
       font-size: var(--t-14);
     }
+    .comprobante__aclaraciones {
+      margin-top: var(--s-5);
+      padding-top: var(--s-4);
+      border-top: 1px solid var(--borde);
+    }
+    .comprobante__aclaraciones h3 {
+      margin: 0 0 var(--s-2);
+      font-size: var(--t-16);
+    }
+    .comprobante__aclaraciones p {
+      margin: 0;
+      color: var(--texto-2);
+      font-size: var(--t-14);
+      line-height: 1.5;
+      overflow-wrap: anywhere;
+    }
     .comprobante__nota {
       margin: var(--s-4) 0 0;
       white-space: pre-line;
@@ -91,7 +107,7 @@ import { ResultadoPago } from '../../domain/models/pago';
           <h1 id="comprobante-titulo">{{ estado().texto }}</h1>
         </div>
         <p class="comprobante__importe">
-          <span class="franja__etiqueta">Total</span>
+          <span class="franja__etiqueta">{{ rechazada() ? 'Importe' : 'Total' }}</span>
           <span class="cifra cifra--40">{{ total() }}</span>
         </p>
       </div>
@@ -129,16 +145,24 @@ import { ResultadoPago } from '../../domain/models/pago';
                 <dd>{{ c }}</dd>
               }
               @if (fecha(); as f) {
-                <dt>Fecha y hora</dt>
+                <dt>{{ rechazada() ? 'Fecha del pago' : 'Fecha y hora' }}</dt>
                 <dd>{{ f }}</dd>
               }
               <dt>Estatus</dt>
               <dd>{{ estatus() }}</dd>
+              @if (rechazada()) {
+                <dt>Mensaje</dt>
+                <dd data-prueba="mensaje">{{ mensaje() }}</dd>
+                @if (pago().numeroAutorizacion; as a) {
+                  <dt>Número de autorización</dt>
+                  <dd class="cifra" data-prueba="autorizacion">{{ a }}</dd>
+                }
+              }
             </dl>
 
             <div class="comprobante__copiable">
               <span class="comprobante__copiable-texto">
-                <span class="comprobante__copiable-etiqueta">{{ pago().folio ? 'Folio' : 'Número de operación' }}</span>
+                <span class="comprobante__copiable-etiqueta">{{ etiquetaIdentificador() }}</span>
                 <span class="cifra comprobante__copiable-valor">{{ identificador() }}</span>
               </span>
               @if (identificador() !== '—') {
@@ -161,6 +185,12 @@ import { ResultadoPago } from '../../domain/models/pago';
             }
             @if (motivo(); as m) {
               <p class="comprobante__nota">{{ m }}</p>
+            }
+            @if (rechazada() && pago().leyendaProducto; as l) {
+              <section class="comprobante__aclaraciones" aria-labelledby="comprobante-aclaraciones">
+                <h3 id="comprobante-aclaraciones">Aclaraciones</h3>
+                <p data-prueba="leyenda">{{ l }}</p>
+              </section>
             }
             @if (exitoso() && pago().leyenda; as l) {
               <p class="comprobante__nota">{{ l }}</p>
@@ -192,22 +222,35 @@ export class ComprobantePago {
     const m = this.pago().monto ?? this.totalPagado();
     return m === null ? '—' : formatoMoneda(m);
   });
+  protected readonly rechazada = computed(() => this.pago().estatus === 'RECHAZADA');
+  /** En un rechazo se identifica con el UPC que se envió a Gesto Pago. */
   protected readonly identificador = computed(() => {
     const p = this.pago();
+    if (this.rechazada()) return p.upc ?? p.identificadorOperacion ?? '—';
     return p.folio ?? p.identificadorOperacion ?? p.idTx ?? p.upc ?? '—';
   });
+  protected readonly etiquetaIdentificador = computed(() =>
+    this.rechazada() ? 'UPC' : this.pago().folio ? 'Folio' : 'Número de operación',
+  );
+  /** Mensaje de Gesto Pago para el ticket; si no lo hay, el motivo amigable. */
+  protected readonly mensaje = computed(
+    () => this.pago().mensajeProveedor ?? tituloDeRechazo(motivoRechazoDe(this.pago().motivo)),
+  );
   protected readonly estado = computed<{ texto: string; clase: string; icono: NombreIcono }>(() => {
     switch (this.pago().estatus) {
       case 'CONFIRMADA':
         return { texto: 'Pago realizado', clase: 'exitoso', icono: 'check' };
       case 'RECHAZADA':
-        return { texto: 'No aplicado', clase: 'rechazado', icono: 'alerta' };
+        return { texto: 'Operación rechazada', clase: 'rechazado', icono: 'alerta' };
       default:
         return { texto: 'Pendiente de confirmar', clase: 'pendiente', icono: 'reloj' };
     }
   });
   protected readonly estatus = computed(() => ETIQUETA_ESTATUS[this.pago().estatus]);
-  protected readonly fecha = computed(() => formatoFechaHora(this.pago().fechaTransaccion));
+  /** En un rechazo, la fecha que se envió en el pago. */
+  protected readonly fecha = computed(() =>
+    formatoFechaHora(this.rechazada() ? (this.pago().fechaEnvio ?? this.pago().fechaTransaccion) : this.pago().fechaTransaccion),
+  );
   /** Motivo amigable (mismos textos del flujo de pago) solo si la operación fue rechazada. */
   protected readonly motivo = computed(() =>
     this.pago().estatus === 'RECHAZADA' ? textoRechazo(motivoRechazoDe(this.pago().motivo)).cuerpo : null,

@@ -88,11 +88,11 @@ describe('ApiClient', () => {
   it('conserva el data de un error de negocio en `detalle`', async () => {
     const promesa = api.post('/x', {});
     http.expectOne('http://api.test/x').flush(
-      { codigo: 403, mensaje: 'texto', data: { motivo: 'PIN_INCORRECTO', intentosRestantes: 2 } },
+      { codigo: 403, mensaje: 'texto', data: { motivo: 'AUTORIZACION_INCORRECTA', intentosRestantes: 2 } },
       { status: 403, statusText: 'Forbidden' },
     );
     const r = (await promesa) as Failure;
-    expect(r.detalle).toEqual({ motivo: 'PIN_INCORRECTO', intentosRestantes: 2 });
+    expect(r.detalle).toEqual({ motivo: 'AUTORIZACION_INCORRECTA', intentosRestantes: 2 });
   });
 
   it('envía headers por llamada y respeta el código 202', async () => {

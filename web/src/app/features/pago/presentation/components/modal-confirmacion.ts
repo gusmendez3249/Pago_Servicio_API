@@ -14,13 +14,14 @@ import {
   viewChild,
 } from '@angular/core';
 import { formatoMoneda } from '../../../catalogo/domain/models/producto-reglas';
-import { esPinValido, soloDigitos } from '../../domain/models/pago-reglas';
+import { Autorizacion } from '../../domain/models/pago';
+import { esCodigoValido, esPasswordValida, soloDigitos } from '../../domain/models/pago-reglas';
 
 const FOCALIZABLES = 'button:not([disabled]), input:not([disabled]), [href], select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * Diálogo de confirmación con PIN. El PIN vive solo en el estado local de este componente y se borra tras
- * cada intento. Accesible: `role="dialog"`, `aria-modal`, foco atrapado y devuelto, Escape solo sin procesar.
+ * Diálogo de confirmación: contraseña + código de 6 dígitos de la app autenticadora. Ambos viven solo en el estado
+ * local de este componente y se borran en cuanto sale la petición. Accesible: `role="dialog"`, `aria-modal`, foco atrapado y devuelto, Escape solo sin procesar.
  */
 @Component({
   selector: 'app-modal-confirmacion',
@@ -57,13 +58,14 @@ const FOCALIZABLES = 'button:not([disabled]), input:not([disabled]), [href], sel
     .modal__total {
       margin: 0 0 var(--s-5);
     }
-    .modal__pin {
+    .modal__codigo {
       height: 64px;
-      padding-left: calc(var(--s-4) + 0.5em);
+      padding-left: calc(var(--s-4) + 0.4em);
       font-size: var(--t-28);
       font-weight: 600;
-      letter-spacing: 0.5em;
+      letter-spacing: 0.4em;
       text-align: center;
+      font-variant-numeric: tabular-nums;
     }
     .modal__estado {
       display: flex;
@@ -112,33 +114,52 @@ const FOCALIZABLES = 'button:not([disabled]), input:not([disabled]), [href], sel
       <p class="modal__total cifra cifra--40" id="modal-total">{{ moneda(total()) }}</p>
       <form (submit)="enviar($event)" novalidate>
         <div class="campo">
-          <label class="campo__etiqueta" for="pago-pin">PIN de 4 dígitos</label>
+          <label class="campo__etiqueta" for="pago-password">Tu contraseña</label>
           <input
             #campo
-            id="pago-pin" appEntrada="digitos"
+            id="pago-password" appEntrada="password"
             placeholder=" "
-            class="campo__input modal__pin"
+            class="campo__input"
             type="password"
-            inputmode="numeric"
-            maxlength="4"
-            autocomplete="off"
-            [value]="pin()"
+            autocomplete="current-password"
+            [value]="password()"
             [disabled]="procesando()"
-            [attr.aria-invalid]="aviso() ? 'true' : null"
-            [attr.aria-describedby]="aviso() ? 'pago-pin-aviso' : null"
-            (input)="alEscribir($any($event.target).value)"
+            [attr.aria-invalid]="errorPassword() ? 'true' : null"
+            [attr.aria-describedby]="errorPassword() ? 'pago-password-error' : null"
+            (input)="alEscribirPassword($any($event.target).value)"
+            (blur)="tocado.set({ password: true, codigo: tocado().codigo })"
           />
+          <p class="campo__error" id="pago-password-error">{{ errorPassword() }}</p>
+        </div>
+        <div class="campo">
+          <label class="campo__etiqueta" for="pago-codigo">Código de tu app autenticadora</label>
+          <input
+            #campoCodigo
+            id="pago-codigo" appEntrada="digitos"
+            placeholder=" "
+            class="campo__input modal__codigo"
+            type="text"
+            inputmode="numeric"
+            maxlength="6"
+            autocomplete="one-time-code"
+            [value]="codigo()"
+            [disabled]="procesando()"
+            [attr.aria-invalid]="errorCodigo() || aviso() ? 'true' : null"
+            [attr.aria-describedby]="aviso() ? 'pago-aviso' : errorCodigo() ? 'pago-codigo-error' : null"
+            (input)="alEscribirCodigo($any($event.target).value)"
+          />
+          <p class="campo__error" id="pago-codigo-error">{{ errorCodigo() }}</p>
         </div>
         <div aria-live="assertive">
           @if (aviso(); as a) {
-            <p class="campo__error modal__aviso" id="pago-pin-aviso">{{ a }}</p>
+            <p class="campo__error modal__aviso" id="pago-aviso">{{ a }}</p>
           }
         </div>
         @if (procesando()) {
           <p class="modal__estado" role="status"><span class="spinner" aria-hidden="true"></span> Procesando tu pago…</p>
         }
         <div class="acciones">
-          <button type="submit" class="btn" [disabled]="procesando() || !pinValido()">
+          <button type="submit" class="btn" [disabled]="procesando() || !valido()">
             {{ procesando() ? 'Procesando…' : 'Confirmar pago' }}
           </button>
           <button type="button" class="btn btn--sec" [disabled]="procesando()" (click)="cancelar.emit()">
@@ -153,13 +174,27 @@ export class ModalConfirmacion implements OnDestroy {
   readonly total = input.required<number>();
   readonly procesando = input(false);
   readonly aviso = input<string | null>(null);
-  readonly confirmar = output<string>();
+  readonly confirmar = output<Autorizacion>();
   readonly cancelar = output<void>();
 
-  protected readonly pin = signal('');
-  protected readonly pinValido = () => esPinValido(this.pin());
+  protected readonly password = signal('');
+  protected readonly codigo = signal('');
+  protected readonly tocado = signal({ password: false, codigo: false });
+  protected readonly valido = () => esPasswordValida(this.password()) && esCodigoValido(this.codigo());
+
+  /** Errores en vivo: aparecen mientras se escribe, nunca antes de empezar. */
+  protected errorPassword(): string | null {
+    if (!this.tocado().password) return null;
+    return this.password() ? null : 'Escribe tu contraseña.';
+  }
+
+  protected errorCodigo(): string | null {
+    if (!this.tocado().codigo || !this.codigo()) return null;
+    return esCodigoValido(this.codigo()) ? null : 'El código tiene 6 dígitos.';
+  }
 
   private readonly campo = viewChild<ElementRef<HTMLInputElement>>('campo');
+  private readonly campoCodigo = viewChild<ElementRef<HTMLInputElement>>('campoCodigo');
   private readonly dialogo = viewChild<ElementRef<HTMLElement>>('dialogo');
   private readonly injector = inject(Injector);
   private readonly anfitrion = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -174,7 +209,8 @@ export class ModalConfirmacion implements OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.pin.set('');
+    this.password.set('');
+    this.codigo.set('');
     this.previo?.focus?.();
   }
 
@@ -182,21 +218,31 @@ export class ModalConfirmacion implements OnDestroy {
     return formatoMoneda(valor);
   }
 
-  protected alEscribir(valor: string): void {
-    this.pin.set(soloDigitos(valor).slice(0, 4));
-    const el = this.campo()?.nativeElement;
-    if (el && el.value !== this.pin()) el.value = this.pin();
+  protected alEscribirPassword(valor: string): void {
+    this.password.set(valor);
+    this.tocado.set({ ...this.tocado(), password: true });
+  }
+
+  protected alEscribirCodigo(valor: string): void {
+    this.codigo.set(soloDigitos(valor).slice(0, 6));
+    this.tocado.set({ ...this.tocado(), codigo: true });
+    const el = this.campoCodigo()?.nativeElement;
+    if (el && el.value !== this.codigo()) el.value = this.codigo();
   }
 
   protected enviar(evento: Event): void {
     evento.preventDefault();
-    if (this.procesando() || !this.pinValido()) return;
-    const pin = this.pin();
-    // El PIN se borra del campo en el mismo instante en que sale la petición.
-    this.pin.set('');
-    const el = this.campo()?.nativeElement;
-    if (el) el.value = '';
-    this.confirmar.emit(pin);
+    this.tocado.set({ password: true, codigo: true });
+    if (this.procesando() || !this.valido()) return;
+    const autorizacion: Autorizacion = { password: this.password(), codigo: this.codigo() };
+    // Contraseña y código se borran del formulario en el mismo instante en que sale la petición
+    this.password.set('');
+    this.codigo.set('');
+    this.tocado.set({ password: false, codigo: false });
+    for (const el of [this.campo()?.nativeElement, this.campoCodigo()?.nativeElement]) {
+      if (el) el.value = '';
+    }
+    this.confirmar.emit(autorizacion);
   }
 
   protected alTeclear(evento: KeyboardEvent): void {

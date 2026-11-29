@@ -1,6 +1,6 @@
 import { CuentaCliente } from './pago';
-import { calcularResumen, esPinValido, motivoRechazoDe, soloDigitos, validarImporte, validarTelefono } from './pago-reglas';
-import { textoErrorImporte, textoErrorTelefono, textoPinIncorrecto } from './mensajes-pago';
+import { calcularResumen, esCodigoValido, esPasswordValida, motivoRechazoDe, soloDigitos, validarImporte, validarTelefono } from './pago-reglas';
+import { textoAutorizacionIncorrecta, textoErrorImporte, textoErrorTelefono } from './mensajes-pago';
 
 const cuenta: CuentaCliente = { numCuenta: '695429041188', numCuentaEnmascarada: '********1188', saldo: 1000 };
 
@@ -26,9 +26,12 @@ describe('reglas de pago', () => {
   });
 
   it('PIN: exactamente 4 dígitos', () => {
-    expect(esPinValido('1234')).toBe(true);
-    expect(esPinValido('123')).toBe(false);
-    expect(esPinValido('12a4')).toBe(false);
+    expect(esCodigoValido('123456')).toBe(true);
+    expect(esCodigoValido('12345')).toBe(false);
+    expect(esCodigoValido('12a456')).toBe(false);
+    expect(esPasswordValida('Clave#2026x')).toBe(true);
+    expect(esPasswordValida('')).toBe(false);
+    expect(esPasswordValida('x'.repeat(73))).toBe(false);
   });
 
   it('resumen: saldo después y saldo insuficiente (centavos exactos)', () => {
@@ -51,8 +54,8 @@ describe('reglas de pago', () => {
     expect(textoErrorTelefono('noCoinciden')).toBe('Los números no coinciden.');
     expect(textoErrorImporte('vacio')).toBe('Ingresa el importe de tu recibo.');
     expect(textoErrorImporte('rango')).toBe('El importe debe estar entre $1.00 y $10,000.00.');
-    expect(textoPinIncorrecto(2)).toBe('PIN incorrecto. Te quedan 2 intentos.');
-    expect(textoPinIncorrecto(1)).toBe('PIN incorrecto. Te queda 1 intento.');
-    expect(textoPinIncorrecto(null)).toBe('PIN incorrecto. Inténtalo de nuevo.');
+    expect(textoAutorizacionIncorrecta(2)).toBe('La contraseña o el código no son correctos. Te quedan 2 intentos.');
+    expect(textoAutorizacionIncorrecta(1)).toBe('La contraseña o el código no son correctos. Te queda 1 intento.');
+    expect(textoAutorizacionIncorrecta(null)).toBe('La contraseña o el código no son correctos. Inténtalo de nuevo.');
   });
 });

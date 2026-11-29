@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import {
   TEXTO_GENERICO,
   TEXTO_NO_CARGO,
-  TEXTO_PIN_BLOQUEADO,
+  TEXTO_AUTORIZACION_BLOQUEADA,
   TEXTO_NO_LLEGO,
   TEXTO_SIN_CONEXION,
   TEXTO_SIN_CUENTA,
@@ -106,6 +106,9 @@ import { formatoMoneda } from '../../../catalogo/domain/models/producto-reglas';
                 @case ('rechazado') {
                   <div class="acciones">
                     <button type="button" class="btn" (click)="accionRechazo()">{{ rechazo().accion }}</button>
+                    @if (store.resultado()) {
+                      <button type="button" class="btn btn--sec" (click)="store.verComprobante()">Ver comprobante</button>
+                    }
                     <button type="button" class="btn btn--sec" (click)="verMisPagos()">Ver mis pagos</button>
                   </div>
                 }
@@ -165,8 +168,8 @@ export class ResultadoPagoVista {
     switch (this.store.motivoError()) {
       case 'SIN_CUENTA':
         return TEXTO_SIN_CUENTA;
-      case 'PIN_BLOQUEADO':
-        return TEXTO_PIN_BLOQUEADO;
+      case 'AUTORIZACION_BLOQUEADA':
+        return TEXTO_AUTORIZACION_BLOQUEADA;
       case 'VALIDACION_EXPIRADA':
         return TEXTO_VALIDACION_EXPIRADA;
       default:
@@ -176,7 +179,7 @@ export class ResultadoPagoVista {
   protected readonly etiquetaError = computed(() => {
     switch (this.store.motivoError()) {
       case 'SIN_CUENTA':
-      case 'PIN_BLOQUEADO':
+      case 'AUTORIZACION_BLOQUEADA':
         return 'Ir al inicio';
       case 'VALIDACION_EXPIRADA':
         return 'Validar de nuevo';
@@ -226,7 +229,7 @@ export class ResultadoPagoVista {
     const producto = this.store.producto();
     switch (this.store.motivoError()) {
       case 'SIN_CUENTA':
-      case 'PIN_BLOQUEADO':
+      case 'AUTORIZACION_BLOQUEADA':
         this.irAlInicio();
         return;
       case 'VALIDACION_EXPIRADA':

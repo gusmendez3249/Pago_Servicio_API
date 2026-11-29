@@ -63,6 +63,48 @@
     margin-top: var(--s-2);
   }
 
+  &__pasos {
+    margin: 0 0 var(--s-4);
+    padding-left: 1.25rem;
+    color: var(--apagado);
+
+    li + li {
+      margin-top: var(--s-2);
+    }
+  }
+
+  &__qr {
+    display: block;
+    width: 200px;
+    height: 200px;
+    margin: 0 0 var(--s-4);
+    border: 1px solid var(--borde);
+    image-rendering: pixelated;
+  }
+
+  &__clave-ayuda {
+    margin: 0;
+  }
+
+  &__clave {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s-3);
+    margin: var(--s-1) 0 var(--s-6);
+
+    code {
+      font-size: 1rem;
+      letter-spacing: 0.06em;
+      word-break: break-all;
+    }
+  }
+
+  &__codigo {
+    letter-spacing: 0.4em;
+    font-variant-numeric: tabular-nums;
+  }
+
   &__registro {
     margin: var(--s-5) 0 0;
     color: var(--texto-2);

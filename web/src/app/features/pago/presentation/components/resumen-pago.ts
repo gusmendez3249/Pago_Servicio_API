@@ -99,7 +99,7 @@ import { PagoStore } from '../store/pago.store';
               {{ r.saldoInsuficiente ? 'Volver' : 'Cambiar datos' }}
             </button>
             @if (!r.saldoInsuficiente) {
-              <p class="resumen__nota">Te pediremos tu PIN para confirmar.</p>
+              <p class="resumen__nota">Para confirmar te pediremos tu contraseña y el código de tu app autenticadora.</p>
             }
           </aside>
         </div>

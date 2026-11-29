@@ -9,8 +9,9 @@ export type MotivoPago =
   | 'ERROR_GESTOPAGO'
   | 'PROVEEDOR_NO_DISPONIBLE'
   | 'SALDO_INSUFICIENTE_CUENTA'
-  | 'PIN_INCORRECTO'
-  | 'PIN_BLOQUEADO'
+  | 'AUTORIZACION_INCORRECTA'
+  | 'AUTORIZACION_BLOQUEADA'
+  | 'SIN_AUTENTICADOR'
   | 'VALIDACION_REQUERIDA'
   | 'DESCONOCIDO';
 export const MOTIVOS_CONOCIDOS: readonly MotivoPago[] = [
@@ -20,8 +21,9 @@ export const MOTIVOS_CONOCIDOS: readonly MotivoPago[] = [
   'ERROR_GESTOPAGO',
   'PROVEEDOR_NO_DISPONIBLE',
   'SALDO_INSUFICIENTE_CUENTA',
-  'PIN_INCORRECTO',
-  'PIN_BLOQUEADO',
+  'AUTORIZACION_INCORRECTA',
+  'AUTORIZACION_BLOQUEADA',
+  'SIN_AUTENTICADOR',
   'VALIDACION_REQUERIDA',
 ];
 
@@ -62,9 +64,22 @@ export interface ResultadoPago {
   idServicio?: number | null;
   idProducto?: number | null;
   logoUrl?: string | null;
+  /** Comprobante de una operación rechazada (pueden faltar en respuestas anteriores). */
+  fechaEnvio?: string | null;
+  numeroAutorizacion?: string | null;
+  /** Mensaje de Gesto Pago para el ticket (p. ej. "Origen no válido"); solo en rechazos del proveedor. */
+  mensajeProveedor?: string | null;
+  /** A dónde reclamar, según el producto. */
+  leyendaProducto?: string | null;
 }
 
-/** Solicitud de pago; `twoFA` (PIN) existe solo durante la llamada. */
+/** Autorización del pago: contraseña + código de la app autenticadora. Existe solo durante la llamada. */
+export interface Autorizacion {
+  password: string;
+  codigo: string;
+}
+
+/** Solicitud de pago; la autorización existe solo durante la llamada. */
 export interface SolicitudPago {
   numCuenta: string;
   idSer: number;
@@ -74,7 +89,8 @@ export interface SolicitudPago {
   telefono?: string;
   reference?: string;
   idValidacion?: string;
-  twoFA: string;
+  password: string;
+  codigoAutenticador: string;
 }
 
 export type ConsultaEstado = { upc: string } | { idempotencyKey: string };
@@ -84,8 +100,9 @@ export type SalidaPago =
   | { tipo: 'exitoso'; pago: ResultadoPago }
   | { tipo: 'pendiente'; pago: ResultadoPago | null }
   | { tipo: 'rechazado'; motivo: MotivoRechazo; pago: ResultadoPago | null }
-  | { tipo: 'pinIncorrecto'; intentosRestantes: number | null }
-  | { tipo: 'pinBloqueado' }
+  | { tipo: 'autorizacionIncorrecta'; intentosRestantes: number | null }
+  | { tipo: 'autorizacionBloqueada' }
+  | { tipo: 'sinAutenticador' }
   | { tipo: 'validacionRequerida' }
   | { tipo: 'saldoInsuficiente' }
   | { tipo: 'sinRed' }
