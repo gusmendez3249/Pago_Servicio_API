@@ -193,16 +193,38 @@ class _RegistroScreenState extends ConsumerState<RegistroScreen> {
 
   bool get _lugarDeSoloLectura => _estadoCp != EstadoCodigoPostal.sinServicio;
 
-  Future<void> _cargarCatalogos() async {
-    final datos = ref.read(registroDatasourceProvider);
-    final ocupaciones = await datos.ocupaciones();
-    final rangos = await datos.rangosIngreso();
-    if (!mounted) return;
-    setState(() {
-      if (ocupaciones is Ok<List<String>>) _ocupaciones = ocupaciones.data;
-      if (rangos is Ok<List<RangoIngreso>>) _rangos = rangos.data;
-      _catalogosFallaron = ocupaciones is Failure || rangos is Failure;
-    });
+  bool _cargandoCatalogos = false;
+
+  /// Pide lo que falte de los catálogos; si falla lo reintenta solo (a los 3
+  /// y 8 segundos): el servidor puede estar despertando.
+  Future<void> _cargarCatalogos(
+      {List<Duration> esperas = const [
+        Duration(seconds: 3),
+        Duration(seconds: 8),
+      ]}) async {
+    if (_cargandoCatalogos) return;
+    _cargandoCatalogos = true;
+    try {
+      final datos = ref.read(registroDatasourceProvider);
+      for (var intento = 0;; intento++) {
+        final ocupaciones = _ocupaciones.isEmpty ? await datos.ocupaciones() : null;
+        final rangos = _rangos.isEmpty ? await datos.rangosIngreso() : null;
+        if (!mounted) return;
+        setState(() {
+          if (ocupaciones is Ok<List<String>>) _ocupaciones = ocupaciones.data;
+          if (rangos is Ok<List<RangoIngreso>>) _rangos = rangos.data;
+        });
+        final faltan = _ocupaciones.isEmpty || _rangos.isEmpty;
+        if (!faltan || intento >= esperas.length) {
+          setState(() => _catalogosFallaron = faltan);
+          return;
+        }
+        await Future<void>.delayed(esperas[intento]);
+        if (!mounted) return;
+      }
+    } finally {
+      _cargandoCatalogos = false;
+    }
   }
 
   Future<void> _cargarNacionalidades() async {
@@ -536,6 +558,8 @@ class _RegistroScreenState extends ConsumerState<RegistroScreen> {
         _paso++;
         _error = null;
       });
+      // Al llegar al paso del trabajo sin catálogos se vuelven a pedir
+      if (_paso == 2 && _catalogosFallaron) _cargarCatalogos();
     } else {
       _crear();
     }
