@@ -337,11 +337,30 @@ export class RegistroPage {
     return this.estadoCp() !== 'sinServicio';
   }
 
-  private async cargarCatalogos(): Promise<void> {
-    const [ocupaciones, rangos] = await Promise.all([this.api.ocupaciones(), this.api.rangosIngreso()]);
-    if (ocupaciones.ok) this.ocupaciones.set(ocupaciones.data);
-    if (rangos.ok) this.rangosIngreso.set(rangos.data);
-    this.catalogosNoDisponibles.set(!ocupaciones.ok || !rangos.ok);
+  private cargandoCatalogos = false;
+
+  /** Pide lo que falte de los catálogos; si falla lo reintenta solo (2 veces, a los 3 y 8 segundos). */
+  private async cargarCatalogos(esperas: readonly number[] = [3_000, 8_000]): Promise<void> {
+    if (this.cargandoCatalogos) return;
+    this.cargandoCatalogos = true;
+    try {
+      for (let intento = 0; ; intento++) {
+        const [ocupaciones, rangos] = await Promise.all([
+          this.ocupaciones().length ? null : this.api.ocupaciones(),
+          this.rangosIngreso().length ? null : this.api.rangosIngreso(),
+        ]);
+        if (ocupaciones?.ok) this.ocupaciones.set(ocupaciones.data);
+        if (rangos?.ok) this.rangosIngreso.set(rangos.data);
+        const faltan = !this.ocupaciones().length || !this.rangosIngreso().length;
+        if (!faltan || intento >= esperas.length) {
+          this.catalogosNoDisponibles.set(faltan);
+          return;
+        }
+        await new Promise((r) => setTimeout(r, esperas[intento]));
+      }
+    } finally {
+      this.cargandoCatalogos = false;
+    }
   }
 
   protected reintentarCatalogos(): void {
@@ -516,6 +535,8 @@ export class RegistroPage {
 
   private irA(indice: number): void {
     this.paso.set(indice);
+    // Al llegar al paso del trabajo sin catálogos (p. ej. el servidor estaba dormido), se vuelven a pedir
+    if (indice === 2 && this.catalogosNoDisponibles()) void this.cargarCatalogos();
     this.error.set(null);
     queueMicrotask(() => this.titulo()?.nativeElement.focus());
   }
