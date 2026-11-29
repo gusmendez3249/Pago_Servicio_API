@@ -35,6 +35,12 @@ public class ProductosSyncServiceImpl
         List<ProductoResponse> productos =
                 productosService.obtenerProductos();
 
+        // Una respuesta vacía (servicio bloqueado o caído) no puede borrar el catálogo: se conserva el último bueno
+        if (productos == null || productos.isEmpty()) {
+            log.warn("GestoPago devolvió 0 productos: se conserva el catálogo actual sin cambios");
+            return;
+        }
+
         // PostgreSQL es la fuente que valida los pagos: siempre se actualiza (antes solo se escribía si Redis fallaba)
         storageService.reemplazarEnPostgres(productos);
         log.info("Productos guardados en PostgreSQL. Total={}", productos.size());
