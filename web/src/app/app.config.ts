@@ -1,6 +1,6 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { ApplicationConfig, provideBrowserGlobalErrorListeners, isDevMode } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withInMemoryScrolling } from '@angular/router';
 import { provideServiceWorker } from '@angular/service-worker';
 import { routes } from './app.routes';
 import { authInterceptor } from './core/interceptors/auth.interceptor';
@@ -19,7 +19,8 @@ import { ReferenciaRepository } from './features/referencia/domain/repository/re
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
-    provideRouter(routes),
+    // Cada página nueva abre arriba; con «atrás» se recupera la posición anterior
+    provideRouter(routes, withInMemoryScrolling({ scrollPositionRestoration: 'enabled' })),
     // Orden importa: noAutorizado debe ver la petición ya con Authorization.
     provideHttpClient(withInterceptors([authInterceptor, noAutorizadoInterceptor])),
     { provide: AuthRepository, useClass: AuthRepositoryImpl },

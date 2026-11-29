@@ -48,6 +48,7 @@ class CatalogoScreen extends ConsumerWidget {
     return AppScaffold(
       seccion: SeccionApp.inicio,
       cuerpo: MarcoBanda(
+        cabeceraRetractil: true,
         marca: true,
         // El saldo hace la franja más alta: sin esto se cortan las categorías
         altoMaximo: 0.6,

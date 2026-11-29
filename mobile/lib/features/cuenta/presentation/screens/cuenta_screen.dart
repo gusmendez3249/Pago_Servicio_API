@@ -74,6 +74,7 @@ class CuentaScreen extends ConsumerWidget {
     return AppScaffold(
       seccion: SeccionApp.cuenta,
       cuerpo: MarcoBanda(
+        cabeceraRetractil: true,
         marca: true,
         cabecera: Builder(
           // Colores de la franja (sobre negro), no los del contexto claro.

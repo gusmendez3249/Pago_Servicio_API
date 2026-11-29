@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/config/app_theme.dart';
 import '../../core/router/app_router.dart';
+import 'cabecera_retractil.dart';
 
 /// Destinos de la barra inferior.
 enum SeccionApp { inicio, pagos, cuenta }
@@ -16,7 +17,11 @@ class BarraSecciones extends StatelessWidget {
   final SeccionApp actual;
 
   void _ir(BuildContext context, SeccionApp s) {
-    if (s == actual) return;
+    // Tocar la sección en la que ya estás sube al inicio del contenido
+    if (s == actual) {
+      avisoSubirAlInicio.avisar();
+      return;
+    }
     context.go(switch (s) {
       SeccionApp.inicio => Rutas.catalogo,
       SeccionApp.pagos => Rutas.historial,
