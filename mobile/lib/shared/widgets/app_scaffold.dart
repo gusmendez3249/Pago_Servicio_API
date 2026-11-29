@@ -55,7 +55,11 @@ class MarcoBanda extends StatelessWidget {
     this.pie,
     this.altoMaximo = 0.5,
     this.cabeceraRetractil = false,
+    this.cabeceraCompacta = false,
   });
+
+  /// Márgenes de 16 (en vez de 24) arriba y abajo de la cabecera.
+  final bool cabeceraCompacta;
 
   /// La cabecera se encoge al bajar en el contenido y reaparece al volver
   /// arriba; la barra con el logotipo siempre queda visible.
@@ -173,11 +177,11 @@ class MarcoBanda extends StatelessWidget {
                                     ),
                                     ContenedorAncho(
                                       child: Padding(
-                                        padding: const EdgeInsets.fromLTRB(
+                                        padding: EdgeInsets.fromLTRB(
                                           Esp.x4,
-                                          Esp.x6,
+                                          cabeceraCompacta ? Esp.x4 : Esp.x6,
                                           Esp.x4,
-                                          Esp.x6,
+                                          cabeceraCompacta ? Esp.x4 : Esp.x6,
                                         ),
                                         child: SizedBox(
                                           width: double.infinity,

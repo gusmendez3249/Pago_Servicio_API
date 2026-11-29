@@ -16,7 +16,12 @@ class AccesoCircular extends StatelessWidget {
     this.activo = false,
     this.principal = false,
     this.semantica,
+    this.compacto = false,
   });
+
+  /// Versión compacta para filas dentro de la franja (círculo de 44 y
+  /// etiqueta de 12 en un ancho de 76).
+  final bool compacto;
 
   final String etiqueta;
   final IconData icono;
@@ -49,15 +54,15 @@ class AccesoCircular extends StatelessWidget {
           focusColor: colores.linea,
           highlightColor: colores.linea,
           child: SizedBox(
-            width: 88,
+            width: compacto ? 76 : 88,
             child: Padding(
               padding: const EdgeInsets.fromLTRB(0, Esp.x1, 0, Esp.x2),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    width: Medidas.acceso,
-                    height: Medidas.acceso,
+                    width: compacto ? 44 : Medidas.acceso,
+                    height: compacto ? 44 : Medidas.acceso,
                     decoration: BoxDecoration(
                       color: resaltado ? colores.marca : colores.circulo,
                       shape: BoxShape.circle,
@@ -65,7 +70,8 @@ class AccesoCircular extends StatelessWidget {
                         color: resaltado ? colores.marca : colores.linea,
                       ),
                     ),
-                    child: Icon(icono, color: colorIcono),
+                    child: Icon(icono,
+                        color: colorIcono, size: compacto ? 22 : null),
                   ),
                   const SizedBox(height: Esp.x1),
                   Text(
@@ -74,7 +80,7 @@ class AccesoCircular extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: estiloTexto(
-                      tamano: Escala.s13,
+                      tamano: compacto ? 12 : Escala.s13,
                       altura: 1.25,
                       peso: activo ? FontWeight.w600 : FontWeight.w500,
                       color: !habilitado

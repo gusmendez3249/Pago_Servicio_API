@@ -1,26 +1,33 @@
 <app-cabecera />
 <main>
-  <section class="franja oscuro" aria-labelledby="catalogo-titulo">
+  <section class="franja franja--compacta oscuro" aria-labelledby="catalogo-titulo">
     <div class="franja__contenido">
-      <h1 id="catalogo-titulo">{{ saludo() ?? 'Hola' }}</h1>
-      <section class="catalogo__saldo" aria-labelledby="saldo-etiqueta" aria-live="polite">
-        <span class="franja__etiqueta" id="saldo-etiqueta">Saldo disponible</span>
-        @switch (saldo().estado) {
-          @case ('cargando') {
-            <span class="catalogo__saldo-cargando" role="status" aria-label="Cargando tu saldo"></span>
-          }
-          @case ('error') {
-            <p class="catalogo__saldo-error">
-              No pudimos cargar tu saldo.
-              <button type="button" class="enlace" (click)="cargarSaldo()">Reintentar</button>
-            </p>
-          }
-          @default {
-            <span class="cifra cifra--40" data-prueba="saldo">{{ saldo().total }}</span>
+      <!-- Una sola fila: saludo y cuenta a la izquierda, saldo a la derecha (la franja no pasa de media pantalla) -->
+      <div class="catalogo__resumen">
+        <div class="catalogo__saludo">
+          <h1 id="catalogo-titulo">{{ saludo() ?? 'Hola' }}</h1>
+          @if (saldo().estado === 'listo') {
             <span class="catalogo__saldo-cuenta">{{ saldo().detalle }}</span>
           }
-        }
-      </section>
+        </div>
+        <section class="catalogo__saldo" aria-labelledby="saldo-etiqueta" aria-live="polite">
+          <span class="catalogo__saldo-etiqueta" id="saldo-etiqueta">Saldo disponible</span>
+          @switch (saldo().estado) {
+            @case ('cargando') {
+              <span class="catalogo__saldo-cargando" role="status" aria-label="Cargando tu saldo"></span>
+            }
+            @case ('error') {
+              <p class="catalogo__saldo-error">
+                No pudimos cargar tu saldo.
+                <button type="button" class="enlace" (click)="cargarSaldo()">Reintentar</button>
+              </p>
+            }
+            @default {
+              <span class="cifra catalogo__saldo-monto" data-prueba="saldo">{{ saldo().total }}</span>
+            }
+          }
+        </section>
+      </div>
       @if (store.estado() === 'listo') {
         <app-catalogo-filtros seccion="busqueda" [busqueda]="store.busqueda()" (busquedaCambia)="store.buscar($event)" />
         <app-catalogo-filtros
