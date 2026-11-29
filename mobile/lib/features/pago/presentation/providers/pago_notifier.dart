@@ -211,32 +211,36 @@ class PagoNotifier extends StateNotifier<PagoState> {
     }
     state = state.copiar(
       fase: FasePago.confirmando,
-      avisoPin: false,
+      avisoAutorizacion: false,
       intentosRestantes: null,
       reintentoSinLlegar: false,
     );
   }
 
-  /// Cancelar el diálogo del PIN: vuelve a `resumen` (o a `pendiente` si se
+  /// Cancelar el diálogo de confirmación: vuelve a `resumen` (o a `pendiente` si se
   /// abrió desde "Reintentar pago").
   void cancelarConfirmacion() {
     if (state.fase != FasePago.confirmando || _enVuelo) return;
     if (state.reintentoSinLlegar) {
       state = state.copiar(
         fase: FasePago.pendiente,
-        avisoPin: false,
+        avisoAutorizacion: false,
         reintentoSinLlegar: false,
       );
     } else {
-      state = state.copiar(fase: FasePago.resumen, avisoPin: false);
+      state = state.copiar(fase: FasePago.resumen, avisoAutorizacion: false);
     }
   }
 
   /// Envía el pago. Solo se acepta desde `confirmando` y sin otra petición en
-  /// vuelo: el doble envío es imposible. El [pin] no se guarda en el estado.
-  Future<void> confirmar(String pin) async {
+  /// vuelo: el doble envío es imposible. La [autorizacion] no se guarda en el
+  /// estado.
+  Future<void> confirmar(Autorizacion autorizacion) async {
     if (state.fase != FasePago.confirmando || _enVuelo) return;
-    if (!pinValido(pin)) return;
+    if (!passwordAutorizacionValida(autorizacion.password) ||
+        !codigoAutenticadorValido(autorizacion.codigo)) {
+      return;
+    }
     final cuenta = state.cuenta;
     final producto = state.producto;
     final total = state.total;
@@ -248,7 +252,7 @@ class PagoNotifier extends StateNotifier<PagoState> {
     state = state.copiar(
       fase: FasePago.procesando,
       enVuelo: true,
-      avisoPin: false,
+      avisoAutorizacion: false,
     );
 
     final solicitud = SolicitudPago(
@@ -260,7 +264,8 @@ class PagoNotifier extends StateNotifier<PagoState> {
       telefono: state.esReferencia ? null : state.telefono,
       reference: state.esReferencia ? state.referencia : null,
       idValidacion: state.esReferencia ? state.idValidacion : null,
-      twoFA: pin,
+      password: autorizacion.password,
+      codigoAutenticador: autorizacion.codigo,
     );
 
     SalidaPago salida;
@@ -289,15 +294,15 @@ class PagoNotifier extends StateNotifier<PagoState> {
             comprobante: comprobante,
           ),
         );
-      case PagoPinIncorrecto(:final intentosRestantes):
+      case PagoAutorizacionIncorrecta(:final intentosRestantes):
         state = state.copiar(
           fase: FasePago.confirmando,
           enVuelo: false,
-          avisoPin: true,
+          avisoAutorizacion: true,
           intentosRestantes: intentosRestantes,
         );
-      case PagoPinBloqueado():
-        _cerrarConError(ErrorPago.pinBloqueado);
+      case PagoAutorizacionBloqueada():
+        _cerrarConError(ErrorPago.autorizacionBloqueada);
       case PagoValidacionExpirada():
         _cerrarConError(ErrorPago.validacionExpirada);
       case PagoSaldoInsuficiente():
@@ -463,7 +468,7 @@ class PagoNotifier extends StateNotifier<PagoState> {
     _iniciarSondeo();
   }
 
-  /// "Reintentar pago": pide el PIN otra vez y reutiliza LA MISMA llave.
+  /// "Reintentar pago": pide la autorización otra vez y reutiliza LA MISMA llave.
   void reintentarPago() {
     if (state.fase != FasePago.pendiente || !state.pagoNoLlego || _enVuelo) {
       return;
@@ -472,7 +477,7 @@ class PagoNotifier extends StateNotifier<PagoState> {
     state = state.copiar(
       fase: FasePago.confirmando,
       sondeando: false,
-      avisoPin: false,
+      avisoAutorizacion: false,
       intentosRestantes: null,
       reintentoSinLlegar: true,
     );

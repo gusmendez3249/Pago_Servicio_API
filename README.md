@@ -233,8 +233,12 @@ Contenido íntegro en [`docs/base_de_datos/script_creacion_bd.sql`](docs/base_de
 | Método | Endpoint | Descripción |
 |---|---|---|
 | `POST` | `/api/v1/layaway/cliente` | Operación unificada de clientes, según el campo `bandera`: **1** = registrar, **2** = actualizar, **3** = baja lógica, **4** = consultar |
-| `POST` | `/api/v1/auth/login` | Inicio de sesión: **1** = contraseña, **2** = Face ID. Devuelve el **token** de sesión y el rol |
+| `POST` | `/api/v1/auth/login` | Primer paso del inicio de sesión: usuario y contraseña (`bandera` 1). Devuelve `segundoFactor` con el `desafio`; la primera vez incluye además el QR y la clave para dar de alta la app autenticadora |
+| `POST` | `/api/v1/auth/login/verificar` | Segundo paso: `desafio` + `codigo` de 6 dígitos de la app autenticadora (TOTP). Devuelve el **token** de sesión y el rol |
 | `GET` | `/api/v1/cat/nacionalidades` | Catálogo de nacionalidades activas |
+| `GET` | `/api/v1/cat/ocupaciones` | Catálogo de ocupaciones (el registro solo acepta valores de aquí) |
+| `GET` | `/api/v1/cat/rangos-ingreso` | Rangos de ingreso mensual (`codigo` y `etiqueta`) |
+| `GET` | `/api/v1/cp/{cp}` | Estado, municipio y colonias de un código postal (Postali con datos de SEPOMEX) |
 
 Todas las respuestas —de éxito y de error— usan el mismo envoltorio `{ codigo, mensaje, data }`: `codigo` es `0` en el éxito, `1` cuando falla la validación de un DTO (`@Valid`) y, en el resto de errores, el estado HTTP:
 
@@ -330,22 +334,26 @@ Pruebas: 48 casos contra la API real ([resultado](docs/evidencias/resultado_prue
 
 | Campo | Regla |
 |---|---|
-| `nombre`, `apellidoPaterno`, `apellidoMaterno` | Obligatorios, de 3 a 50 caracteres, solo letras y un espacio entre palabras |
-| `segundoNombre` | Opcional; si se envía, de 3 a 50 caracteres con las mismas reglas |
+| `nombre` | Obligatorio, de 2 a 62 letras, **una sola palabra** (sin espacios) |
+| `segundoNombre`, `tercerNombre` | Opcionales; si se envían, de 2 a 62 letras, una sola palabra |
+| `apellidoPaterno`, `apellidoMaterno` | Obligatorios, de 3 a 60 caracteres, solo letras y un espacio entre palabras |
 | `fechaNacimiento` | Obligatoria, formato estricto `yyyy-MM-dd` (rechaza fechas inexistentes como `1995-02-31`), no futura, 18 años o más |
 | `curp` | Obligatoria, 18 caracteres, expresión regular con fecha válida, sexo `H`/`M` y clave de entidad federativa |
 | `rfc` | Obligatorio, 12 o 13 caracteres, expresión regular con fecha válida |
 | `sexo` | Exactamente `MASCULINO`, `FEMENINO` u `OTRO` |
 | `estadoCivil` | Exactamente `SOLTERO`, `CASADO`, `DIVORCIADO`, `VIUDO` o `UNION LIBRE` |
 | `nacionalidad` | Exactamente el nombre de una nacionalidad activa del catálogo (p. ej. `MEXICANA`); 404 si no existe |
-| `correo` | Obligatorio, formato `usuario@dominio.tld`, máximo 100 caracteres; único sin importar mayúsculas |
+| `correo` | Obligatorio, formato `usuario@dominio.tld`, máximo 100 caracteres; único sin importar mayúsculas. El dominio debe existir y recibir correo (registro MX en DNS) |
 | `telefonoMovil` / `telefonoAlt` | Número entero (sin comillas) de exactamente 10 dígitos; el alternativo es opcional |
 | `codigoPostal` | Exactamente 5 dígitos |
-| `calle`, `colonia`, `municipio`, `estado`, `pais`, `ocupacion`, `empresa` | Obligatorios (número interior opcional), máximo 100 caracteres, sin caracteres de control ni `<` `>` |
-| `ingresoMensual` | Mayor a cero, hasta 2 decimales, máximo 12 enteros (misma regla que el monto de un pago) |
-| `loginCredenciales.username` | 3 a 50 caracteres: letras, números, `.`, `_`, `-` |
+| `calle` | Obligatoria, máximo 60 caracteres, sin caracteres de control ni `<` `>` |
+| `numeroExterior` | Obligatorio, solo dígitos del 0 al 9, hasta 10 |
+| `colonia`, `municipio`, `estado`, `pais`, `empresa` | Obligatorios (número interior opcional), máximo 100 caracteres, sin caracteres de control ni `<` `>` |
+| `ocupacion` | Obligatoria, máximo 60 caracteres, un valor de `GET /api/v1/cat/ocupaciones` (sin importar acentos ni mayúsculas; se guarda como en el catálogo) |
+| `rangoIngreso` | Obligatorio, un `codigo` de `GET /api/v1/cat/rangos-ingreso` (p. ej. `25001_40000`). `ingresoMensual` ya no se pide: se guarda el valor representativo del rango |
+| `loginCredenciales.username` | **Al registrar se ignora**: el usuario se genera con el primer nombre y el apellido paterno (`laura.torres`, sin acentos y la ñ como n) y, si ya existe, se le agrega un número (`laura.torres2`). La respuesta trae el usuario asignado. No se puede cambiar |
 | `loginCredenciales.password` | Al registrar **y** al editar: 8 a 72 caracteres, sin espacios, con al menos **1 mayúscula, 1 minúscula, 1 número y 1 carácter especial** (`! " # $ % & ' ( ) * + , - . / : ; < = > ? @ [ \ ] ^ _ ` { | } ~`) |
-| `loginCredenciales.pin` | PIN de seguridad (2FA) que autoriza los pagos (`twoFA`): exactamente 4 dígitos, entre comillas, sin dígitos repetidos (`1111`) ni consecutivos (`1234`, `4321`). **Obligatorio al registrar**; al editar es opcional y reemplaza el anterior (reinicia los intentos fallidos y el bloqueo). Se guarda con hash PBKDF2 |
+| Segundo factor | Ya no hay PIN: el inicio de sesión y cada pago piden la contraseña **y** el código de 6 dígitos de una app autenticadora (Google o Microsoft Authenticator, TOTP de 30 s). La clave de cada usuario se guarda cifrada con AES-256-GCM (`APP_TOTP_CLAVE`); un código no se acepta dos veces; 5 fallos al pagar bloquean los pagos 15 minutos |
 | `bandera` | Número entero 1, 2, 3 o 4; se rechaza `"1"` (texto) o `1.5` |
 
 ### 5.4 Códigos de respuesta
@@ -387,8 +395,8 @@ Capturados de la API en ejecución. Salida completa: [`docs/evidencias/ejemplos_
     "calle": "Hidalgo", "numeroExterior": "123", "numeroInterior": "A", "colonia": "Centro",
     "municipio": "Dolores Hidalgo", "estado": "Guanajuato", "codigoPostal": "37800", "pais": "MEXICO"
   },
-  "informacionLaboral": { "ocupacion": "Contadora", "empresa": "Tech Corp", "ingresoMensual": 15000.00 },
-  "loginCredenciales": { "username": "laura.torres", "password": "Password123!", "faceIdBiometrico": 987654321, "pin": "4831" }
+  "informacionLaboral": { "ocupacion": "Contador", "empresa": "Tech Corp", "rangoIngreso": "10001_15000" },
+  "loginCredenciales": { "password": "Password123!" }
 }
 ```
 
@@ -436,7 +444,7 @@ Ninguna operación usa el ID interno del cliente (ni en la URL, ni en el cuerpo,
 
 **Flujo**
 
-1. `POST /api/v1/auth/login` con usuario y contraseña (o Face ID) → la respuesta incluye el token:
+1. `POST /api/v1/auth/login` con usuario y contraseña → la respuesta trae `segundoFactor.desafio` (y, la primera vez, el QR para dar de alta la app autenticadora). Después, `POST /api/v1/auth/login/verificar` con el `desafio` y el `codigo` de 6 dígitos → la respuesta incluye el token:
    ```json
    { "codigo": 0, "mensaje": "Inicio de sesión exitoso",
      "data": { "username": "gustavo.mendez", "nombreCliente": "Gustavo Mendez", "isLoggedIn": true,
@@ -544,6 +552,9 @@ sin sesión responden 401 y sin el rol 403, sin revelar los campos de la ruta.
 - Contraseñas propias para `APP_EJECUTIVO_PASSWORD`, `DB_PASSWORD` y `REDIS_PASSWORD` (nunca las que aparecen en el
   historial del repositorio).
 - `CLIENT_IP_HEADER` según el proxy (en Render, `CF-Connecting-IP`).
+- `APP_TOTP_CLAVE`: clave AES-256 (32 bytes en Base64) que cifra las claves de la app autenticadora. **Obligatoria**: sin
+  ella el backend no arranca. Generarla una vez (`openssl rand -base64 32`) y no cambiarla: si cambia, todos los usuarios
+  tendrían que volver a dar de alta su app autenticadora.
 - No definir `APP_SALDO_INICIAL` (las cuentas nacen en 0.00) ni `SWAGGER_ENABLED`.
 - Web: URL https real en `environment.ts` y en `connect-src` de `index.prod.html` (`npm run build` falla con el marcador).
 - Móvil: `android/key.properties` con la llave de firma y `API_BASE_URL` https.

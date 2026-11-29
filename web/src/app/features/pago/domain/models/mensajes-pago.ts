@@ -62,14 +62,15 @@ export function textoRechazo(motivo: MotivoRechazo): { cuerpo: string; accion: s
   }
 }
 
-export function textoPinIncorrecto(intentos: number | null): string {
-  if (intentos === null || intentos < 1) return 'PIN incorrecto. Inténtalo de nuevo.';
-  return intentos === 1 ? 'PIN incorrecto. Te queda 1 intento.' : `PIN incorrecto. Te quedan ${intentos} intentos.`;
+export function textoAutorizacionIncorrecta(intentos: number | null): string {
+  const base = 'La contraseña o el código no son correctos.';
+  if (intentos === null || intentos < 1) return `${base} Inténtalo de nuevo.`;
+  return intentos === 1 ? `${base} Te queda 1 intento.` : `${base} Te quedan ${intentos} intentos.`;
 }
 
-export const TEXTO_PIN_BLOQUEADO: TextoResultado = {
-  titulo: 'PIN bloqueado',
-  cuerpo: 'Por seguridad bloqueamos tu PIN por 15 minutos. No se hizo ningún cargo.',
+export const TEXTO_AUTORIZACION_BLOQUEADA: TextoResultado = {
+  titulo: 'Pagos pausados por seguridad',
+  cuerpo: 'Hubo varios intentos con datos incorrectos, así que pausamos tus pagos 15 minutos. No se hizo ningún cargo.',
 };
 
 export function textoSaldoInsuficiente(saldo: number, total: number): TextoResultado {

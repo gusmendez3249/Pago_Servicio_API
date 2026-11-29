@@ -75,6 +75,14 @@ public class GlobalExceptionHandler {
         return respuestaValidacion(campos);
     }
 
+    /** Verificación del servidor sobre un campo (p. ej. dominio de correo inexistente): mismo formato que @Valid. */
+    @ExceptionHandler(CampoInvalidoException.class)
+    public ResponseEntity<GenericResponse<List<Map<String, String>>>> handleCampoInvalido(CampoInvalidoException exception) {
+        Map<String, String> campos = new TreeMap<>();
+        campos.put(exception.getCampo(), exception.getMessage());
+        return respuestaValidacion(campos);
+    }
+
     private ResponseEntity<GenericResponse<List<Map<String, String>>>> respuestaValidacion(Map<String, String> campos) {
         List<Map<String, String>> detalle = new ArrayList<>();
         campos.forEach((campo, mensaje) -> detalle.add(Map.of("campo", campo, "mensaje", String.valueOf(mensaje))));

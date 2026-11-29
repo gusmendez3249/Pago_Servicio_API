@@ -2,6 +2,7 @@ package com.proyecto.servicios.controller.onboarding;
 
 import com.proyecto.servicios.dto.onboarding.LoginRequest;
 import com.proyecto.servicios.dto.onboarding.LoginResponse;
+import com.proyecto.servicios.dto.onboarding.VerificacionLoginRequest;
 import com.proyecto.servicios.model.GenericResponse;
 import com.proyecto.servicios.service.onboarding.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -32,8 +33,8 @@ public class AuthController {
 
     @PostMapping(value = "/login", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(
-            summary = "Inicio de sesión de usuario (Bandera 1 = Contraseña, Bandera 2 = Biométrico Face ID)",
-            description = "Permite autenticar usuarios mediante usuario/contraseña o mediante Face ID biométrico (Long). El nombre de usuario es siempre obligatorio. Si las credenciales son correctas devuelve un **token de sesión** (`data.token`) que debe enviarse como `Authorization: Bearer <token>` en las operaciones protegidas (actualizar, baja y consulta de clientes). La sesión vence tras 5 minutos de inactividad y cada login nuevo invalida el token anterior. También devuelve el `rol` (CLIENTE o EJECUTIVO), que determina a qué registros se puede acceder."
+            summary = "Primer paso del inicio de sesión: usuario y contraseña",
+            description = "Valida usuario y contraseña. No entrega todavía la sesión: devuelve `data.segundoFactor` con un `desafio` para `POST /api/v1/auth/login/verificar`. Si el usuario aún no tiene app autenticadora, `segundoFactor.tipo` es ALTA_AUTENTICADOR y trae el `qr`, el `secreto` y la `uriAlta` para darla de alta. La sesión vence tras 5 minutos de inactividad."
     )
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Autenticación exitosa. Retorna el token de sesión (`token`, `tipoToken`, `expiraEnMinutos`), el `rol` y el estado `isLoggedIn`", content = @Content(schema = @Schema(implementation = GenericResponse.class))),
@@ -48,7 +49,19 @@ public class AuthController {
     })
     public ResponseEntity<GenericResponse<LoginResponse>> login(@Valid @RequestBody LoginRequest request) {
         LoginResponse response = authService.login(request);
-        return ResponseEntity.ok(GenericResponse.success("Inicio de sesión exitoso", response));
+        return ResponseEntity.ok(GenericResponse.success(response.getMensaje(), response));
+    }
+
+    @PostMapping(value = "/login/verificar", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(
+            summary = "Segundo paso del inicio de sesión: código de la app autenticadora",
+            description = "Recibe el `desafio` que devolvió `POST /api/v1/auth/login` y el código de 6 dígitos de la app "
+                    + "autenticadora (Google Authenticator, Microsoft Authenticator, Authy...). Con el código válido devuelve "
+                    + "el token de sesión. El desafío vence en 5 minutos y admite 5 intentos; después hay que volver a "
+                    + "escribir la contraseña. `401` con `data.motivo` CODIGO_INCORRECTO (y `intentosRestantes`) o DESAFIO_VENCIDO."
+    )
+    public ResponseEntity<GenericResponse<LoginResponse>> verificar(@Valid @RequestBody VerificacionLoginRequest request) {
+        return ResponseEntity.ok(GenericResponse.success("Inicio de sesión exitoso", authService.verificar(request)));
     }
 
     @PostMapping(value = "/logout", produces = MediaType.APPLICATION_JSON_VALUE)

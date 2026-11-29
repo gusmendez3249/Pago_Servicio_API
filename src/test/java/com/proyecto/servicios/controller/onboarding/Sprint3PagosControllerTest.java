@@ -49,7 +49,7 @@ class Sprint3PagosControllerTest {
     private static final String LLAVE = "3f1c2a9e-7b4d-4c1e-9a2b-5d6e7f8a9b0c";
     private static final String PAGO = """
             {"numCuenta":"695429041188","idSer":1,"idProd":2,"monto":100.50,"esReferencia":false,
-             "telefono":"4181234567","twoFA":"1234"}""";
+             "telefono":"4181234567","password":"Clave#2026x","codigoAutenticador":"123456"}""";
 
     private final PagoServicioService pagoServicioService = mock(PagoServicioService.class);
     private final EstadoPagoService estadoPagoService = mock(EstadoPagoService.class);
@@ -258,23 +258,23 @@ class Sprint3PagosControllerTest {
     }
 
     @Test
-    void pinIncorrecto_403ConIntentosRestantes_SinCamposNulos() throws Exception {
-        when(pagoServicioService.procesarPago(any(), any(), any())).thenThrow(new AccesoDenegadoException("pin",
-                DetalleErrorPago.builder().motivo(MotivoPago.PIN_INCORRECTO).intentosRestantes(2).build()));
+    void autorizacionIncorrecta_403ConIntentosRestantes_SinCamposNulos() throws Exception {
+        when(pagoServicioService.procesarPago(any(), any(), any())).thenThrow(new AccesoDenegadoException("autorizacion",
+                DetalleErrorPago.builder().motivo(MotivoPago.AUTORIZACION_INCORRECTA).intentosRestantes(2).build()));
 
         json("/api/v1/pagos/servicio", PAGO).andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.data.motivo").value("PIN_INCORRECTO"))
+                .andExpect(jsonPath("$.data.motivo").value("AUTORIZACION_INCORRECTA"))
                 .andExpect(jsonPath("$.data.intentosRestantes").value(2))
                 .andExpect(jsonPath("$.data.minutosBloqueo").doesNotExist());
     }
 
     @Test
-    void pinBloqueado_423ConMinutosDeBloqueo() throws Exception {
+    void autorizacionBloqueada_423ConMinutosDeBloqueo() throws Exception {
         when(pagoServicioService.procesarPago(any(), any(), any())).thenThrow(new CuentaBloqueadaException("bloqueado",
-                DetalleErrorPago.builder().motivo(MotivoPago.PIN_BLOQUEADO).minutosBloqueo(15).build()));
+                DetalleErrorPago.builder().motivo(MotivoPago.AUTORIZACION_BLOQUEADA).minutosBloqueo(15).build()));
 
         json("/api/v1/pagos/servicio", PAGO).andExpect(status().isLocked())
-                .andExpect(jsonPath("$.data.motivo").value("PIN_BLOQUEADO"))
+                .andExpect(jsonPath("$.data.motivo").value("AUTORIZACION_BLOQUEADA"))
                 .andExpect(jsonPath("$.data.minutosBloqueo").value(15));
     }
 

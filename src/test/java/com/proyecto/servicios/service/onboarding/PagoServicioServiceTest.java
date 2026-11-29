@@ -1,5 +1,6 @@
 package com.proyecto.servicios.service.onboarding;
 
+import com.proyecto.servicios.service.autenticador.AutenticadorService;
 import com.proyecto.servicios.exception.ValidacionReferenciaRequeridaException;
 import com.proyecto.servicios.dto.onboarding.PagoServicioRequest;
 import com.proyecto.servicios.dto.onboarding.PagoServicioResponse;
@@ -54,7 +55,7 @@ class PagoServicioServiceTest {
     @Mock private SesionService sesionService;
     @Mock private CuentaRepository cuentaRepository;
     @Mock private TransaccionPagoService transaccionPagoService;
-    @Mock private PinClienteService pinClienteService;
+    @Mock private AutenticadorService autenticadorService;
     @Mock private CatalogoPagoService catalogoPagoService;
     @Mock private ComprobanteReferenciaService comprobanteReferenciaService;
     @Mock private SendTxService sendTxService;
@@ -68,14 +69,14 @@ class PagoServicioServiceTest {
     @BeforeEach
     void setUp() {
         service = new PagoServicioService(sesionService, cuentaRepository, transaccionPagoService,
-                pinClienteService, catalogoPagoService, comprobanteReferenciaService, sendTxService,
+                autenticadorService, catalogoPagoService, comprobanteReferenciaService, sendTxService,
                 new PagoServicioMapper(cifradoService, new com.proyecto.servicios.service.CatalogoPresentacionService("http://img", new com.proyecto.servicios.config.CatalogoProperties())), new MotivoRechazoProveedor("05", "02"), "", "America/Mexico_City");
         cuenta = CuentaEntity.builder().id(5L).numeroCuenta("695429041188").estatus("ACTIVA")
                 .saldo(new BigDecimal("1000.00"))
                 .cliente(ClienteEntity.builder().id(10L).activo(true).build())
                 .build();
         request = PagoServicioRequest.builder().numCuenta("695429041188").idSer(1).idProd(2).monto(MONTO)
-                .esReferencia(false).telefono("4181234567").twoFA("1234").build();
+                .esReferencia(false).telefono("4181234567").password("Clave#2026x").codigoAutenticador("123456").build();
     }
 
     private void flujoHastaEnvio(ResultadoSendTx resultado) {
@@ -98,7 +99,7 @@ class PagoServicioServiceTest {
     void proveedorSinCupoOConCircuitoAbierto_503SinTocarElSaldo() {
         ProteccionGestoPago cerrada = new ProteccionGestoPago(0, 5, 30, () -> 0L);
         service = new PagoServicioService(sesionService, cuentaRepository, transaccionPagoService,
-                pinClienteService, catalogoPagoService, comprobanteReferenciaService, sendTxService,
+                autenticadorService, catalogoPagoService, comprobanteReferenciaService, sendTxService,
                 new PagoServicioMapper(cifradoService, new com.proyecto.servicios.service.CatalogoPresentacionService("http://img", new com.proyecto.servicios.config.CatalogoProperties())),
                 new MotivoRechazoProveedor("05", "02"), cerrada, "", "America/Mexico_City");
         when(sesionService.autenticar(AUTH)).thenReturn(cliente);
@@ -127,7 +128,7 @@ class PagoServicioServiceTest {
         assertEquals("********1188", r.getNumCuenta());
         assertEquals(new BigDecimal("899.50"), r.getSaldoRestante());
         assertTrue(r.getUpc().matches("^[A-Z0-9]{10}$"));
-        verify(pinClienteService).verificar(10L, "1234");
+        verify(autenticadorService).autorizarPago(any(), eq("Clave#2026x"), eq("123456"));
         verify(transaccionPagoService, never()).rechazarYReintegrar(any(), any(), any(), any(), any(), any());
 
         ArgumentCaptor<SendTxPayload> payload = ArgumentCaptor.forClass(SendTxPayload.class);
@@ -156,7 +157,7 @@ class PagoServicioServiceTest {
     @Test
     void codigo55OrigenValido_RechazaConERROR_GESTOPAGOYReintegra() {
         service = new PagoServicioService(sesionService, cuentaRepository, transaccionPagoService,
-                pinClienteService, catalogoPagoService, comprobanteReferenciaService, sendTxService,
+                autenticadorService, catalogoPagoService, comprobanteReferenciaService, sendTxService,
                 new PagoServicioMapper(cifradoService, new com.proyecto.servicios.service.CatalogoPresentacionService("http://img", new com.proyecto.servicios.config.CatalogoProperties())),
                 new MotivoRechazoProveedor("05,55", "", "02"), "", "America/Mexico_City");
         flujoHastaEnvio(ResultadoSendTx.rechazada("55", "Origen Valido"));
@@ -254,7 +255,7 @@ class PagoServicioServiceTest {
         when(cuentaRepository.findConClienteByNumeroCuenta(any())).thenReturn(Optional.of(cuenta));
 
         assertThrows(ClienteNoEncontradoException.class, () -> service.procesarPago(AUTH, LLAVE, request));
-        verifyNoInteractions(pinClienteService, sendTxService);
+        verifyNoInteractions(autenticadorService, sendTxService);
     }
 
     @Test
@@ -265,7 +266,7 @@ class PagoServicioServiceTest {
         when(cuentaRepository.findConClienteByNumeroCuenta(any())).thenReturn(Optional.of(cuenta));
 
         assertThrows(ClienteInactivoException.class, () -> service.procesarPago(AUTH, LLAVE, request));
-        verifyNoInteractions(pinClienteService, sendTxService);
+        verifyNoInteractions(autenticadorService, sendTxService);
     }
 
     @Test
@@ -273,7 +274,7 @@ class PagoServicioServiceTest {
         when(sesionService.autenticar(AUTH)).thenReturn(cliente);
         when(transaccionPagoService.buscarPorLlave(LLAVE)).thenReturn(Optional.empty());
         when(cuentaRepository.findConClienteByNumeroCuenta(any())).thenReturn(Optional.of(cuenta));
-        doThrow(new AccesoDenegadoException("PIN")).when(pinClienteService).verificar(10L, "1234");
+        doThrow(new AccesoDenegadoException("PIN")).when(autenticadorService).autorizarPago(any(), eq("Clave#2026x"), eq("123456"));
 
         assertThrows(AccesoDenegadoException.class, () -> service.procesarPago(AUTH, LLAVE, request));
         verify(transaccionPagoService, never()).reservar(any(), any());
@@ -323,7 +324,7 @@ class PagoServicioServiceTest {
         assertEquals(EstatusTransaccionPago.CONFIRMADA, r.getEstatus());
         assertEquals("ABCDE12345", r.getUpc());
         verify(transaccionPagoService, never()).reservar(any(), any());
-        verifyNoInteractions(pinClienteService, sendTxService);
+        verifyNoInteractions(autenticadorService, sendTxService);
     }
 
     @Test
@@ -402,9 +403,9 @@ class PagoServicioServiceTest {
 
         service.procesarPago(AUTH, LLAVE, request);
 
-        var orden = inOrder(pinClienteService, catalogoPagoService, comprobanteReferenciaService, transaccionPagoService);
+        var orden = inOrder(autenticadorService, catalogoPagoService, comprobanteReferenciaService, transaccionPagoService);
         orden.verify(catalogoPagoService).validar(request);
-        orden.verify(pinClienteService).verificar(10L, "1234");
+        orden.verify(autenticadorService).autorizarPago(any(), eq("Clave#2026x"), eq("123456"));
         orden.verify(comprobanteReferenciaService).consumir(eq(cliente), eq(request), any());
         orden.verify(transaccionPagoService).reservar(eq(5L), any());
     }
@@ -424,9 +425,9 @@ class PagoServicioServiceTest {
     @Test
     void elIdValidacionNoEntraEnLaHuellaDeIdempotencia() {
         PagoServicioRequest a = PagoServicioRequest.builder().numCuenta("695429041188").idSer(1).idProd(2).monto(MONTO)
-                .esReferencia(true).reference("REF1").idValidacion("3f1c2a9e-7b4d-4c1e-9a2b-5d6e7f8a9b0c").twoFA("1234").build();
+                .esReferencia(true).reference("REF1").idValidacion("3f1c2a9e-7b4d-4c1e-9a2b-5d6e7f8a9b0c").password("Clave#2026x").codigoAutenticador("123456").build();
         PagoServicioRequest b = PagoServicioRequest.builder().numCuenta("695429041188").idSer(1).idProd(2).monto(MONTO)
-                .esReferencia(true).reference("REF1").idValidacion("aaaaaaaa-7b4d-4c1e-9a2b-5d6e7f8a9b0c").twoFA("1234").build();
+                .esReferencia(true).reference("REF1").idValidacion("aaaaaaaa-7b4d-4c1e-9a2b-5d6e7f8a9b0c").password("Clave#2026x").codigoAutenticador("123456").build();
 
         assertEquals(PagoServicioService.huella(a), PagoServicioService.huella(b));
     }

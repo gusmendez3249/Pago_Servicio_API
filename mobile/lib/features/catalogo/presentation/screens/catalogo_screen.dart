@@ -10,6 +10,8 @@ import '../../../../shared/widgets/barra_secciones.dart';
 import '../../../../shared/widgets/contenedor_ancho.dart';
 import '../../../../shared/widgets/ficha_datos.dart';
 import '../widgets/banner_inicio.dart';
+import '../widgets/saldo_inicio.dart';
+import '../../../cuenta/presentation/providers/cuenta_providers.dart';
 import '../../domain/entities/producto.dart';
 import '../providers/catalogo_providers.dart';
 import '../widgets/estados_catalogo.dart';
@@ -47,6 +49,8 @@ class CatalogoScreen extends ConsumerWidget {
       seccion: SeccionApp.inicio,
       cuerpo: MarcoBanda(
         marca: true,
+        // El saldo hace la franja más alta: sin esto se cortan las categorías
+        altoMaximo: 0.6,
         cabecera: Builder(
           // Colores de la franja (sobre negro), no los del contexto claro.
           builder: (context) {
@@ -64,6 +68,9 @@ class CatalogoScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
+                const SizedBox(height: Esp.x4),
+                const SaldoInicio(),
+                const SizedBox(height: Esp.x2),
                 // Igual que la web: buscador y categorías solo con la lista lista.
                 if (listo) ...[
                   // Igual que la web: el buscador va a 12 bajo el saludo, sin
@@ -88,7 +95,10 @@ class CatalogoScreen extends ConsumerWidget {
         cuerpo: RefreshIndicator(
           color: colores.marca,
           backgroundColor: colores.superficie,
-          onRefresh: () => notificador.cargar(mostrarCarga: false),
+          onRefresh: () {
+            ref.invalidate(cuentasClienteProvider);
+            return notificador.cargar(mostrarCarga: false);
+          },
           child: CustomScrollView(
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [

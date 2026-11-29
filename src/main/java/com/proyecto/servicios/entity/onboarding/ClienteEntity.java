@@ -27,16 +27,19 @@ public class ClienteEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "nombre", nullable = false, length = 50)
+    @Column(name = "nombre", nullable = false, length = 62)
     private String nombre;
 
-    @Column(name = "segundo_nombre", length = 50)
+    @Column(name = "segundo_nombre", length = 62)
     private String segundoNombre;
 
-    @Column(name = "apellido_paterno", nullable = false, length = 50)
+    @Column(name = "tercer_nombre", length = 62)
+    private String tercerNombre;
+
+    @Column(name = "apellido_paterno", nullable = false, length = 60)
     private String apellidoPaterno;
 
-    @Column(name = "apellido_materno", nullable = false, length = 50)
+    @Column(name = "apellido_materno", nullable = false, length = 60)
     private String apellidoMaterno;
 
     @Column(name = "fecha_nacimiento", nullable = false)
@@ -75,22 +78,14 @@ public class ClienteEntity {
     @Column(name = "ingreso_mensual", nullable = false, precision = 14, scale = 2)
     private BigDecimal ingresoMensual;
 
+    /** Código del rango de ingreso mensual (CatalogosPerfil.RANGOS_INGRESO). */
+    @Column(name = "rango_ingreso", length = 20)
+    private String rangoIngreso;
+
     /** Hash PBKDF2 de los datos biométricos (dato personal sensible): nunca se guarda en claro. */
     @Column(name = "datos_biometricos_hash", length = 255)
     @ToString.Exclude
     private String datosBiometricosHash;
-
-    /** Hash PBKDF2 del PIN de seguridad del cliente, usado como segundo factor (2FA) para autorizar pagos. */
-    @Column(name = "pin", length = 100)
-    @ToString.Exclude
-    private String pin;
-
-    @Column(name = "pin_intentos_fallidos", nullable = false)
-    @Builder.Default
-    private Short pinIntentosFallidos = 0;
-
-    @Column(name = "pin_bloqueado_hasta")
-    private LocalDateTime pinBloqueadoHasta;
 
     @Column(name = "activo", nullable = false)
     @Builder.Default

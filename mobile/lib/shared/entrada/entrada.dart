@@ -5,7 +5,13 @@ import 'package:flutter/widgets.dart' show StringCharacters;
 /// (DTOs con @Size/@Pattern) y de la web: lo que no cabe ahí no se puede teclear ni pegar.
 enum Entrada {
   digitos(r'[0-9]', 10),
-  nombre(r'[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ ]', 50, espaciosSimples: true),
+
+  /// Celular agrupado 3-3-4; quita +52, 52, +52 1 y 044/045 al pegar.
+  telefono(r'[0-9 +()-]', 16),
+  nombre(r'[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ ]', 60, espaciosSimples: true),
+
+  /// Un solo nombre por campo: letras sin espacios.
+  nombreSimple(r'[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ]', 62),
   curp(r'[A-Z0-9]', 18, mayusculas: true),
   rfc(r'[A-ZÑ&0-9]', 13, mayusculas: true),
   correo(r'[A-Za-z0-9._%+@-]', 100),
@@ -46,7 +52,9 @@ String limpiarEntrada(Entrada tipo, String valor, {int? maximo, int? enteros}) {
   final permitido = RegExp(tipo.permitido);
   var v = tipo.mayusculas ? valor.toUpperCase() : valor;
   v = v.characters.where(permitido.hasMatch).join();
-  if (tipo == Entrada.importe) {
+  if (tipo == Entrada.telefono) {
+    v = agruparTelefono(v);
+  } else if (tipo == Entrada.importe) {
     v = _importe(v, enteros ?? 6);
   } else if (tipo == Entrada.correo) {
     final i = v.indexOf('@');
@@ -60,6 +68,39 @@ String limpiarEntrada(Entrada tipo, String valor, {int? maximo, int? enteros}) {
   final limite = maximo ?? tipo.maximo;
   final letras = v.characters;
   return letras.length > limite ? letras.take(limite).join() : v;
+}
+
+/// Quita prefijos de México que sobran al pegar o autocompletar el número:
+/// +52, 52, +52 1 (formato anterior de celulares) y 044/045. Solo actúa si hay
+/// más de 10 dígitos, así que un número normal nunca se recorta.
+String quitarPrefijoMexico(String digitos) {
+  if (digitos.length <= 10) return digitos;
+  if (digitos.length == 13 && digitos.startsWith('521')) {
+    return digitos.substring(3);
+  }
+  if (digitos.length == 13 && RegExp(r'^04[45]').hasMatch(digitos)) {
+    return digitos.substring(3);
+  }
+  if (digitos.length == 12 && digitos.startsWith('52')) {
+    return digitos.substring(2);
+  }
+  return digitos;
+}
+
+/// Celular de 10 dígitos agrupado como se dicta: 418 123 4567.
+String agruparTelefono(String v) {
+  var d = quitarPrefijoMexico(v.replaceAll(RegExp(r'\D'), ''));
+  // Si escribe el prefijo a mano (52…, 044…), se espera a que termine
+  if (d.length > 10 && d.length < 13 && RegExp(r'^(52|04)').hasMatch(d)) {
+    return d;
+  }
+  if (d.length > 10) d = d.substring(0, 10);
+  final grupos = [
+    if (d.isNotEmpty) d.substring(0, d.length.clamp(0, 3)),
+    if (d.length > 3) d.substring(3, d.length.clamp(3, 6)),
+    if (d.length > 6) d.substring(6),
+  ];
+  return grupos.join(' ');
 }
 
 /// Solo dígitos y un punto, con 2 decimales como máximo.

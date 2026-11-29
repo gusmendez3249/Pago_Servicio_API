@@ -66,7 +66,7 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void cuerpoInvalido_ElControladorValidaConValidAntesDeLlamarAlServicio() throws Exception {
-        enviar("{\"bandera\":2,\"filtros\":{\"curp\":\"PARA950515HDFRMN01\"},\"datosPersonales\":{\"nombre\":\"Li\",\"sexo\":\"masculino\"}}")
+        enviar("{\"bandera\":2,\"filtros\":{\"curp\":\"PARA950515HDFRMN01\"},\"datosPersonales\":{\"nombre\":\"L\",\"sexo\":\"masculino\"}}")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.codigo").value(1))
                 .andExpect(jsonPath("$.mensaje").value(GlobalExceptionHandler.MENSAJE_VALIDACION))

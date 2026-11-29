@@ -51,28 +51,34 @@
           @switch (paso()) {
             @case (0) {
     <div class="campo">
-      <label class="campo__etiqueta" for="nombre">Nombre</label>
-      <input id="nombre" appEntrada="nombre" class="campo__input" type="text" formControlName="nombre" placeholder=" " autocomplete="given-name"
-        [attr.aria-invalid]="mensaje('nombre') ? 'true' : null" [attr.aria-describedby]="mensaje('nombre') ? 'nombre-error' : null" (input)="limpiar('nombre')" />
-      <p class="campo__error" id="nombre-error">{{ mensaje('nombre') }}</p>
+      <label class="campo__etiqueta" for="nombre">Primer nombre</label>
+      <input id="nombre" appEntrada="nombreSimple" class="campo__input" type="text" formControlName="nombre" placeholder=" " maxlength="62" autocomplete="given-name"
+        [attr.aria-invalid]="mensaje('nombre') ? 'true' : null" [attr.aria-describedby]="mensaje('nombre') ? 'nombre-error' : null" (input)="limpiar('nombre')" (blur)="control('nombre').markAsTouched()" />
+      <p class="campo__error" id="nombre-error" aria-live="polite">{{ mensaje('nombre') }}</p>
     </div>
     <div class="campo">
       <label class="campo__etiqueta" for="segundoNombre">Segundo nombre (opcional)</label>
-      <input id="segundoNombre" appEntrada="nombre" class="campo__input" type="text" formControlName="segundoNombre" placeholder=" " autocomplete="additional-name"
-        [attr.aria-invalid]="mensaje('segundoNombre') ? 'true' : null" [attr.aria-describedby]="mensaje('segundoNombre') ? 'segundoNombre-error' : null" (input)="limpiar('segundoNombre')" />
-      <p class="campo__error" id="segundoNombre-error">{{ mensaje('segundoNombre') }}</p>
+      <input id="segundoNombre" appEntrada="nombreSimple" class="campo__input" type="text" formControlName="segundoNombre" placeholder=" " maxlength="62" autocomplete="additional-name"
+        [attr.aria-invalid]="mensaje('segundoNombre') ? 'true' : null" [attr.aria-describedby]="mensaje('segundoNombre') ? 'segundoNombre-error' : null" (input)="limpiar('segundoNombre')" (blur)="control('segundoNombre').markAsTouched()" />
+      <p class="campo__error" id="segundoNombre-error" aria-live="polite">{{ mensaje('segundoNombre') }}</p>
+    </div>
+    <div class="campo">
+      <label class="campo__etiqueta" for="tercerNombre">Tercer nombre (opcional)</label>
+      <input id="tercerNombre" appEntrada="nombreSimple" class="campo__input" type="text" formControlName="tercerNombre" placeholder=" " maxlength="62" 
+        [attr.aria-invalid]="mensaje('tercerNombre') ? 'true' : null" [attr.aria-describedby]="mensaje('tercerNombre') ? 'tercerNombre-error' : null" (input)="limpiar('tercerNombre')" (blur)="control('tercerNombre').markAsTouched()" />
+      <p class="campo__error" id="tercerNombre-error" aria-live="polite">{{ mensaje('tercerNombre') }}</p>
     </div>
     <div class="campo">
       <label class="campo__etiqueta" for="apellidoPaterno">Apellido paterno</label>
-      <input id="apellidoPaterno" appEntrada="nombre" class="campo__input" type="text" formControlName="apellidoPaterno" placeholder=" " autocomplete="family-name"
-        [attr.aria-invalid]="mensaje('apellidoPaterno') ? 'true' : null" [attr.aria-describedby]="mensaje('apellidoPaterno') ? 'apellidoPaterno-error' : null" (input)="limpiar('apellidoPaterno')" />
-      <p class="campo__error" id="apellidoPaterno-error">{{ mensaje('apellidoPaterno') }}</p>
+      <input id="apellidoPaterno" appEntrada="nombre" class="campo__input" type="text" formControlName="apellidoPaterno" placeholder=" " maxlength="60" autocomplete="family-name"
+        [attr.aria-invalid]="mensaje('apellidoPaterno') ? 'true' : null" [attr.aria-describedby]="mensaje('apellidoPaterno') ? 'apellidoPaterno-error' : null" (input)="limpiar('apellidoPaterno')" (blur)="control('apellidoPaterno').markAsTouched()" />
+      <p class="campo__error" id="apellidoPaterno-error" aria-live="polite">{{ mensaje('apellidoPaterno') }}</p>
     </div>
     <div class="campo">
       <label class="campo__etiqueta" for="apellidoMaterno">Apellido materno</label>
-      <input id="apellidoMaterno" appEntrada="nombre" class="campo__input" type="text" formControlName="apellidoMaterno" placeholder=" " 
-        [attr.aria-invalid]="mensaje('apellidoMaterno') ? 'true' : null" [attr.aria-describedby]="mensaje('apellidoMaterno') ? 'apellidoMaterno-error' : null" (input)="limpiar('apellidoMaterno')" />
-      <p class="campo__error" id="apellidoMaterno-error">{{ mensaje('apellidoMaterno') }}</p>
+      <input id="apellidoMaterno" appEntrada="nombre" class="campo__input" type="text" formControlName="apellidoMaterno" placeholder=" " maxlength="60" 
+        [attr.aria-invalid]="mensaje('apellidoMaterno') ? 'true' : null" [attr.aria-describedby]="mensaje('apellidoMaterno') ? 'apellidoMaterno-error' : null" (input)="limpiar('apellidoMaterno')" (blur)="control('apellidoMaterno').markAsTouched()" />
+      <p class="campo__error" id="apellidoMaterno-error" aria-live="polite">{{ mensaje('apellidoMaterno') }}</p>
     </div>
   <div class="registro__par">
     <div class="campo">
@@ -122,18 +128,94 @@
     </div>
   </div>
     <div class="campo">
+      <label class="campo__etiqueta" for="estadoNacimiento">Estado de nacimiento</label>
+      <select id="estadoNacimiento" class="campo__input" formControlName="estadoNacimiento"
+        [attr.aria-invalid]="mensaje('estadoNacimiento') ? 'true' : null" [attr.aria-describedby]="mensaje('estadoNacimiento') ? 'estadoNacimiento-error' : null" (change)="limpiar('estadoNacimiento')">
+        <option value="" disabled></option>
+        @for (e of entidades; track e.clave) {
+          <option [value]="e.clave">{{ e.nombre }}</option>
+        }
+      </select>
+      <p class="campo__error" id="estadoNacimiento-error" aria-live="polite">{{ mensaje('estadoNacimiento') }}</p>
+    </div>
+
+    @if (curpModoManual()) {
+    <div class="campo">
       <label class="campo__etiqueta" for="curp">CURP</label>
       <input id="curp" appEntrada="curp" class="campo__input mayusculas" type="text" formControlName="curp" placeholder=" " maxlength="18" autocapitalize="characters" spellcheck="false"
-        [attr.aria-invalid]="mensaje('curp') ? 'true' : null" [attr.aria-describedby]="mensaje('curp') ? 'curp-error' : 'curp-ayuda'" (input)="limpiar('curp')" />
-      <p class="campo__ayuda" id="curp-ayuda">La encuentras en tu acta de nacimiento o en tu INE.</p>
-      <p class="campo__error" id="curp-error">{{ mensaje('curp') }}</p>
+        [attr.aria-invalid]="mensaje('curp') ? 'true' : null" [attr.aria-describedby]="mensaje('curp') ? 'curp-error' : 'curp-ayuda'" (input)="limpiar('curp')" (blur)="control('curp').markAsTouched()" />
+      <p class="campo__ayuda" id="curp-ayuda">
+        @if (form.controls.sexo.value === 'OTRO') { Con sexo «Otro» escribe tu CURP completa, tal como aparece en tu constancia. }
+        @else { Escríbela completa, tal como aparece en tu constancia de CURP. }
+      </p>
+      <p class="campo__error" id="curp-error" aria-live="polite">{{ mensaje('curp') }}</p>
+      @if (form.controls.sexo.value !== 'OTRO') {
+        <button type="button" class="enlace registro__cambiar-clave" (click)="escribirCurpCompleta(false)">Calcularla con mis datos</button>
+      }
     </div>
+    } @else {
+    <div class="campo clave">
+      <span class="clave__titulo" id="curp-titulo">CURP</span>
+      <div class="clave__segmentos" role="group" aria-labelledby="curp-titulo" [class.clave__segmentos--error]="mensaje('homoclaveCurp')">
+        @for (seg of segmentosCurp(); track seg.pie) {
+          <span class="clave__seg" aria-hidden="true">
+            <span class="clave__valor">{{ seg.valor }}</span>
+            <span class="clave__pie">{{ seg.pie }}</span>
+          </span>
+        }
+        <label class="clave__seg clave__seg--tuyo" for="homoclaveCurp">
+          <input id="homoclaveCurp" appEntrada="curp" maxlength="1" class="clave__entrada" type="text" formControlName="homoclaveCurp"
+            autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="·"
+            [attr.aria-label]="'Carácter diferenciador de tu CURP, después de ' + (prefijoCurp() ?? 'tus datos')"
+            [attr.aria-invalid]="mensaje('homoclaveCurp') ? 'true' : null" [attr.aria-describedby]="mensaje('homoclaveCurp') ? 'homoclaveCurp-error' : 'homoclaveCurp-ayuda'"
+            (input)="limpiar('curp'); limpiar('homoclaveCurp')" (blur)="control('homoclaveCurp').markAsTouched()" />
+          <span class="clave__pie">Tú</span>
+        </label>
+        <span class="clave__seg" aria-hidden="true">
+          <span class="clave__valor">{{ digitoCurp() ?? '·' }}</span>
+          <span class="clave__pie">Dígito</span>
+        </span>
+      </div>
+      <p class="campo__ayuda" id="homoclaveCurp-ayuda">
+        La calculamos con tus datos. Escribe solo el penúltimo carácter de tu CURP; el último lo ponemos nosotros.
+      </p>
+      <p class="campo__error" id="homoclaveCurp-error" aria-live="polite">{{ mensaje('homoclaveCurp') }}</p>
+      <button type="button" class="enlace registro__cambiar-clave" (click)="escribirCurpCompleta(true)">Mi CURP es distinta: escribirla completa</button>
+    </div>
+    }
+
+    @if (rfcManual()) {
     <div class="campo">
       <label class="campo__etiqueta" for="rfc">RFC con homoclave</label>
       <input id="rfc" appEntrada="rfc" class="campo__input mayusculas" type="text" formControlName="rfc" placeholder=" " maxlength="13" autocapitalize="characters" spellcheck="false"
-        [attr.aria-invalid]="mensaje('rfc') ? 'true' : null" [attr.aria-describedby]="mensaje('rfc') ? 'rfc-error' : null" (input)="limpiar('rfc')" />
-      <p class="campo__error" id="rfc-error">{{ mensaje('rfc') }}</p>
+        [attr.aria-invalid]="mensaje('rfc') ? 'true' : null" [attr.aria-describedby]="mensaje('rfc') ? 'rfc-error' : null" (input)="limpiar('rfc')" (blur)="control('rfc').markAsTouched()" />
+      <p class="campo__error" id="rfc-error" aria-live="polite">{{ mensaje('rfc') }}</p>
+      <button type="button" class="enlace registro__cambiar-clave" (click)="escribirRfcCompleto(false)">Calcularlo con mis datos</button>
     </div>
+    } @else {
+    <div class="campo clave">
+      <span class="clave__titulo" id="rfc-titulo">RFC con homoclave</span>
+      <div class="clave__segmentos" role="group" aria-labelledby="rfc-titulo" [class.clave__segmentos--error]="mensaje('homoclaveRfc')">
+        @for (seg of segmentosRfc(); track seg.pie) {
+          <span class="clave__seg" aria-hidden="true">
+            <span class="clave__valor">{{ seg.valor }}</span>
+            <span class="clave__pie">{{ seg.pie }}</span>
+          </span>
+        }
+        <label class="clave__seg clave__seg--tuyo" for="homoclaveRfc">
+          <input id="homoclaveRfc" appEntrada="rfc" maxlength="3" class="clave__entrada clave__entrada--3" type="text" formControlName="homoclaveRfc"
+            autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="···"
+            [attr.aria-label]="'Homoclave de tu RFC, después de ' + (prefijoRfc() ?? 'tus datos')"
+            [attr.aria-invalid]="mensaje('homoclaveRfc') ? 'true' : null" [attr.aria-describedby]="mensaje('homoclaveRfc') ? 'homoclaveRfc-error' : 'homoclaveRfc-ayuda'"
+            (input)="limpiar('rfc'); limpiar('homoclaveRfc')" (blur)="control('homoclaveRfc').markAsTouched()" />
+          <span class="clave__pie">Homoclave</span>
+        </label>
+      </div>
+      <p class="campo__ayuda" id="homoclaveRfc-ayuda">Lo calculamos con tus datos. Escribe solo tu homoclave: los 3 últimos caracteres de tu RFC.</p>
+      <p class="campo__error" id="homoclaveRfc-error" aria-live="polite">{{ mensaje('homoclaveRfc') }}</p>
+      <button type="button" class="enlace registro__cambiar-clave" (click)="escribirRfcCompleto(true)">Mi RFC es distinto: escribirlo completo</button>
+    </div>
+    }
             }
             @case (1) {
     <div class="campo">
@@ -142,65 +224,97 @@
         [attr.aria-invalid]="mensaje('correo') ? 'true' : null" [attr.aria-describedby]="mensaje('correo') ? 'correo-error' : null" (input)="limpiar('correo')" />
       <p class="campo__error" id="correo-error">{{ mensaje('correo') }}</p>
     </div>
-    <div class="campo">
-      <label class="campo__etiqueta" for="telefono">Celular (10 dígitos)</label>
-      <input id="telefono" appEntrada="digitos" class="campo__input" type="tel" formControlName="telefono" placeholder=" " inputmode="numeric" maxlength="10" autocomplete="tel-national"
-        [attr.aria-invalid]="mensaje('telefono') ? 'true' : null" [attr.aria-describedby]="mensaje('telefono') ? 'telefono-error' : null" (input)="limpiar('telefono')" />
-      <p class="campo__error" id="telefono-error">{{ mensaje('telefono') }}</p>
-    </div>
-    <div class="campo">
-      <label class="campo__etiqueta" for="calle">Calle</label>
-      <input id="calle" appEntrada="domicilio" class="campo__input" type="text" formControlName="calle" placeholder=" " autocomplete="address-line1"
-        [attr.aria-invalid]="mensaje('calle') ? 'true' : null" [attr.aria-describedby]="mensaje('calle') ? 'calle-error' : null" (input)="limpiar('calle')" />
-      <p class="campo__error" id="calle-error">{{ mensaje('calle') }}</p>
-    </div>
-  <div class="registro__par">
-    <div class="campo">
-      <label class="campo__etiqueta" for="numeroExterior">Número exterior</label>
-      <input id="numeroExterior" appEntrada="numeroDomicilio" class="campo__input" type="text" formControlName="numeroExterior" placeholder=" " 
-        [attr.aria-invalid]="mensaje('numeroExterior') ? 'true' : null" [attr.aria-describedby]="mensaje('numeroExterior') ? 'numeroExterior-error' : null" (input)="limpiar('numeroExterior')" />
-      <p class="campo__error" id="numeroExterior-error">{{ mensaje('numeroExterior') }}</p>
-    </div>
-    <div class="campo">
-      <label class="campo__etiqueta" for="numeroInterior">Número interior (opcional)</label>
-      <input id="numeroInterior" appEntrada="numeroDomicilio" class="campo__input" type="text" formControlName="numeroInterior" placeholder=" " 
-        [attr.aria-invalid]="mensaje('numeroInterior') ? 'true' : null" [attr.aria-describedby]="mensaje('numeroInterior') ? 'numeroInterior-error' : null" (input)="limpiar('numeroInterior')" />
-      <p class="campo__error" id="numeroInterior-error">{{ mensaje('numeroInterior') }}</p>
-    </div>
-  </div>
-    <div class="campo">
-      <label class="campo__etiqueta" for="colonia">Colonia</label>
-      <input id="colonia" appEntrada="domicilio" class="campo__input" type="text" formControlName="colonia" placeholder=" " 
-        [attr.aria-invalid]="mensaje('colonia') ? 'true' : null" [attr.aria-describedby]="mensaje('colonia') ? 'colonia-error' : null" (input)="limpiar('colonia')" />
-      <p class="campo__error" id="colonia-error">{{ mensaje('colonia') }}</p>
+    <div class="campo campo--prefijo">
+      <label class="campo__etiqueta" for="telefono">Celular</label>
+      <span class="campo__prefijo" aria-hidden="true">+52</span>
+      <input id="telefono" appEntrada="telefono" class="campo__input" type="tel" formControlName="telefono" placeholder=" " maxlength="16" autocomplete="tel-national"
+        [attr.aria-invalid]="mensaje('telefono') ? 'true' : null" [attr.aria-describedby]="mensaje('telefono') ? 'telefono-error' : null" (input)="limpiar('telefono')" (blur)="control('telefono').markAsTouched()" />
+      <p class="campo__error" id="telefono-error" aria-live="polite">{{ mensaje('telefono') }}</p>
     </div>
   <div class="registro__par">
     <div class="campo">
       <label class="campo__etiqueta" for="codigoPostal">Código postal</label>
       <input id="codigoPostal" appEntrada="digitos" class="campo__input" type="text" formControlName="codigoPostal" placeholder=" " inputmode="numeric" maxlength="5" autocomplete="postal-code"
-        [attr.aria-invalid]="mensaje('codigoPostal') ? 'true' : null" [attr.aria-describedby]="mensaje('codigoPostal') ? 'codigoPostal-error' : null" (input)="limpiar('codigoPostal')" />
-      <p class="campo__error" id="codigoPostal-error">{{ mensaje('codigoPostal') }}</p>
+        [attr.aria-invalid]="mensaje('codigoPostal') ? 'true' : null" [attr.aria-describedby]="mensaje('codigoPostal') ? 'codigoPostal-error' : 'codigoPostal-ayuda'" (input)="limpiar('codigoPostal')" (blur)="control('codigoPostal').markAsTouched()" />
+      <p class="campo__ayuda" id="codigoPostal-ayuda" aria-live="polite">
+        @switch (estadoCp()) {
+          @case ('buscando') { <span class="spinner spinner--chico" aria-hidden="true"></span> Buscando tu código postal… }
+          @case ('encontrado') { }
+          @case ('sinServicio') { No pudimos consultar el catálogo. Escribe tu estado, municipio y colonia. }
+          @default { Con él llenamos tu estado, municipio y colonias. }
+        }
+      </p>
+      <p class="campo__error" id="codigoPostal-error" aria-live="polite">{{ mensaje('codigoPostal') }}</p>
     </div>
-    <div class="campo">
-      <label class="campo__etiqueta" for="municipio">Municipio o alcaldía</label>
-      <input id="municipio" appEntrada="lugar" class="campo__input" type="text" formControlName="municipio" placeholder=" " autocomplete="address-level2"
-        [attr.aria-invalid]="mensaje('municipio') ? 'true' : null" [attr.aria-describedby]="mensaje('municipio') ? 'municipio-error' : null" (input)="limpiar('municipio')" />
-      <p class="campo__error" id="municipio-error">{{ mensaje('municipio') }}</p>
-    </div>
-  </div>
     <div class="campo">
       <label class="campo__etiqueta" for="estado">Estado</label>
       <input id="estado" appEntrada="lugar" class="campo__input" type="text" formControlName="estado" placeholder=" " autocomplete="address-level1"
+        [readOnly]="lugarDeSoloLectura()" [attr.aria-readonly]="lugarDeSoloLectura()"
         [attr.aria-invalid]="mensaje('estado') ? 'true' : null" [attr.aria-describedby]="mensaje('estado') ? 'estado-error' : null" (input)="limpiar('estado')" />
-      <p class="campo__error" id="estado-error">{{ mensaje('estado') }}</p>
+      <p class="campo__error" id="estado-error" aria-live="polite">{{ mensaje('estado') }}</p>
     </div>
+  </div>
+    <div class="campo">
+      <label class="campo__etiqueta" for="municipio">Municipio o alcaldía</label>
+      <input id="municipio" appEntrada="lugar" class="campo__input" type="text" formControlName="municipio" placeholder=" " autocomplete="address-level2"
+        [readOnly]="lugarDeSoloLectura()" [attr.aria-readonly]="lugarDeSoloLectura()"
+        [attr.aria-invalid]="mensaje('municipio') ? 'true' : null" [attr.aria-describedby]="mensaje('municipio') ? 'municipio-error' : null" (input)="limpiar('municipio')" />
+      <p class="campo__error" id="municipio-error" aria-live="polite">{{ mensaje('municipio') }}</p>
+    </div>
+    <div class="campo">
+      <label class="campo__etiqueta" for="colonia">Colonia</label>
+      @if (estadoCp() === 'sinServicio') {
+        <input id="colonia" appEntrada="domicilio" class="campo__input" type="text" formControlName="colonia" placeholder=" "
+          [attr.aria-invalid]="mensaje('colonia') ? 'true' : null" [attr.aria-describedby]="mensaje('colonia') ? 'colonia-error' : null" (input)="limpiar('colonia')" />
+      } @else {
+        <select id="colonia" class="campo__input" formControlName="colonia" [attr.disabled]="estadoCp() === 'encontrado' ? null : ''"
+          [attr.aria-invalid]="mensaje('colonia') ? 'true' : null" [attr.aria-describedby]="mensaje('colonia') ? 'colonia-error' : 'colonia-ayuda'" (change)="limpiar('colonia')">
+          <option value="" disabled>{{ estadoCp() === 'encontrado' ? 'Elige tu colonia' : 'Primero escribe tu código postal' }}</option>
+          @for (c of colonias(); track c) {
+            <option [value]="c">{{ c }}</option>
+          }
+        </select>
+        <p class="campo__ayuda" id="colonia-ayuda">
+          @if (estadoCp() === 'encontrado') { {{ colonias().length }} {{ colonias().length === 1 ? 'colonia' : 'colonias' }} en este código postal. }
+        </p>
+      }
+      <p class="campo__error" id="colonia-error" aria-live="polite">{{ mensaje('colonia') }}</p>
+    </div>
+    <div class="campo">
+      <label class="campo__etiqueta" for="calle">Calle</label>
+      <input id="calle" appEntrada="domicilio" class="campo__input" type="text" formControlName="calle" placeholder=" " maxlength="60" autocomplete="address-line1"
+        [attr.aria-invalid]="mensaje('calle') ? 'true' : null" [attr.aria-describedby]="mensaje('calle') ? 'calle-error' : null" (input)="limpiar('calle')" (blur)="control('calle').markAsTouched()" />
+      <p class="campo__error" id="calle-error" aria-live="polite">{{ mensaje('calle') }}</p>
+    </div>
+  <div class="registro__par">
+      <div class="campo">
+      <label class="campo__etiqueta" for="numeroExterior">Número exterior</label>
+      <input id="numeroExterior" appEntrada="digitos" class="campo__input" type="text" formControlName="numeroExterior" placeholder=" " inputmode="numeric" maxlength="10" 
+        [attr.aria-invalid]="mensaje('numeroExterior') ? 'true' : null" [attr.aria-describedby]="mensaje('numeroExterior') ? 'numeroExterior-error' : null" (input)="limpiar('numeroExterior')" (blur)="control('numeroExterior').markAsTouched()" />
+      <p class="campo__error" id="numeroExterior-error" aria-live="polite">{{ mensaje('numeroExterior') }}</p>
+    </div>
+    <div class="campo">
+      <label class="campo__etiqueta" for="numeroInterior">Número interior (opcional)</label>
+      <input id="numeroInterior" appEntrada="numeroDomicilio" class="campo__input" type="text" formControlName="numeroInterior" placeholder=" " 
+        [attr.aria-invalid]="mensaje('numeroInterior') ? 'true' : null" [attr.aria-describedby]="mensaje('numeroInterior') ? 'numeroInterior-error' : null" (input)="limpiar('numeroInterior')" (blur)="control('numeroInterior').markAsTouched()" />
+      <p class="campo__error" id="numeroInterior-error" aria-live="polite">{{ mensaje('numeroInterior') }}</p>
+    </div>
+  </div>
             }
             @case (2) {
-    <div class="campo">
-      <label class="campo__etiqueta" for="ocupacion">Ocupación</label>
-      <input id="ocupacion" appEntrada="texto" class="campo__input" type="text" formControlName="ocupacion" placeholder=" " autocomplete="organization-title"
-        [attr.aria-invalid]="mensaje('ocupacion') ? 'true' : null" [attr.aria-describedby]="mensaje('ocupacion') ? 'ocupacion-error' : null" (input)="limpiar('ocupacion')" />
-      <p class="campo__error" id="ocupacion-error">{{ mensaje('ocupacion') }}</p>
+    @if (catalogosNoDisponibles()) {
+      <div class="aviso aviso--error registro__aviso-catalogo">
+        <app-icono class="aviso__icono" nombre="alerta" />
+        <div class="aviso__cuerpo">
+          <p>No pudimos cargar las ocupaciones y los rangos de ingreso. <button type="button" class="enlace" (click)="reintentarCatalogos()">Intentar de nuevo</button></p>
+        </div>
+      </div>
+    }
+    <div class="registro__ocupacion">
+      <app-buscador-catalogo idCampo="ocupacion" etiqueta="Ocupación" formControlName="ocupacion" [opciones]="ocupaciones()" [maximo]="60"
+        [invalido]="!!mensaje('ocupacion')" [descripcion]="mensaje('ocupacion') ? 'ocupacion-error' : 'ocupacion-ayuda'" (input)="limpiar('ocupacion')" />
+      <p class="campo__ayuda" id="ocupacion-ayuda">Escribe para buscar y elige de la lista.</p>
+      <p class="campo__error" id="ocupacion-error" aria-live="polite">{{ mensaje('ocupacion') }}</p>
     </div>
     <div class="campo">
       <label class="campo__etiqueta" for="empresa">Empresa donde trabajas</label>
@@ -209,19 +323,23 @@
       <p class="campo__error" id="empresa-error">{{ mensaje('empresa') }}</p>
     </div>
     <div class="campo">
-      <label class="campo__etiqueta" for="ingresoMensual">Ingreso mensual (MXN)</label>
-      <input id="ingresoMensual" appEntrada="importe" [enteros]="12" class="campo__input" type="text" formControlName="ingresoMensual" placeholder=" " inputmode="decimal"
-        [attr.aria-invalid]="mensaje('ingresoMensual') ? 'true' : null" [attr.aria-describedby]="mensaje('ingresoMensual') ? 'ingresoMensual-error' : null" (input)="limpiar('ingresoMensual')" />
-      <p class="campo__error" id="ingresoMensual-error">{{ mensaje('ingresoMensual') }}</p>
+      <label class="campo__etiqueta" for="rangoIngreso">Ingreso mensual aproximado</label>
+      <select id="rangoIngreso" class="campo__input" formControlName="rangoIngreso"
+        [attr.aria-invalid]="mensaje('rangoIngreso') ? 'true' : null" [attr.aria-describedby]="mensaje('rangoIngreso') ? 'rangoIngreso-error' : 'rangoIngreso-ayuda'" (change)="limpiar('rangoIngreso')">
+        <option value="" disabled></option>
+        @for (r of rangosIngreso(); track r.codigo) {
+          <option [value]="r.codigo">{{ r.etiqueta }}</option>
+        }
+      </select>
+      <p class="campo__ayuda" id="rangoIngreso-ayuda">En pesos mexicanos, antes de impuestos.</p>
+      <p class="campo__error" id="rangoIngreso-error" aria-live="polite">{{ mensaje('rangoIngreso') }}</p>
     </div>
             }
             @default {
-    <div class="campo">
-      <label class="campo__etiqueta" for="username">Usuario</label>
-      <input id="username" appEntrada="usuario" class="campo__input" type="text" formControlName="username" placeholder=" " autocomplete="username" autocapitalize="none" spellcheck="false"
-        [attr.aria-invalid]="mensaje('username') ? 'true' : null" [attr.aria-describedby]="mensaje('username') ? 'username-error' : 'username-ayuda'" (input)="limpiar('username')" />
-      <p class="campo__ayuda" id="username-ayuda">Con él iniciarás sesión.</p>
-      <p class="campo__error" id="username-error">{{ mensaje('username') }}</p>
+    <div class="registro__usuario">
+      <p class="registro__usuario-etiqueta" id="usuario-etiqueta">Tu usuario</p>
+      <p class="registro__usuario-valor" aria-labelledby="usuario-etiqueta" data-prueba="usuario">{{ usuarioPropuesto() || '—' }}</p>
+      <p class="campo__ayuda">Con él iniciarás sesión.</p>
     </div>
     <div class="campo campo--con-accion">
       <label class="campo__etiqueta" for="password">Contraseña</label>
@@ -245,21 +363,10 @@
       </button>
       <p class="campo__error" id="confirmacion-error">{{ mensaje('confirmacion') }}</p>
     </div>
-  <div class="registro__par">
-    <div class="campo">
-      <label class="campo__etiqueta" for="pin">PIN de 4 dígitos</label>
-      <input id="pin" appEntrada="digitos" class="campo__input" type="password" formControlName="pin" placeholder=" " inputmode="numeric" maxlength="4" autocomplete="off"
-        [attr.aria-invalid]="mensaje('pin') ? 'true' : null" [attr.aria-describedby]="mensaje('pin') ? 'pin-error' : null" (input)="limpiar('pin')" />
-      <p class="campo__error" id="pin-error">{{ mensaje('pin') }}</p>
-    </div>
-    <div class="campo">
-      <label class="campo__etiqueta" for="confirmacionPin">Confirma el PIN</label>
-      <input id="confirmacionPin" appEntrada="digitos" class="campo__input" type="password" formControlName="confirmacionPin" placeholder=" " inputmode="numeric" maxlength="4" autocomplete="off"
-        [attr.aria-invalid]="mensaje('confirmacionPin') ? 'true' : null" [attr.aria-describedby]="mensaje('confirmacionPin') ? 'confirmacionPin-error' : null" (input)="limpiar('confirmacionPin')" />
-      <p class="campo__error" id="confirmacionPin-error">{{ mensaje('confirmacionPin') }}</p>
-    </div>
-  </div>
-    <p class="registro__nota">El PIN autoriza cada pago que hagas. No lo compartas con nadie.</p>
+    <p class="registro__nota">
+      Al iniciar sesión por primera vez configurarás una app autenticadora (Google o Microsoft Authenticator). Su código
+      de 6 dígitos y tu contraseña te pedirán para entrar y para autorizar cada pago.
+    </p>
             }
           }
 

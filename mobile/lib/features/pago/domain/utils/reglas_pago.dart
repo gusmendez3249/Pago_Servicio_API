@@ -31,9 +31,14 @@ enum ErrorImporte { vacio, fueraDeRango }
 
 final RegExp _soloDigitos10 = RegExp(r'^\d{10}$');
 final RegExp _importe = RegExp(r'^(\d{1,7})(?:\.(\d{1,2}))?$');
-final RegExp _pin = RegExp(r'^\d{4}$');
+final RegExp _codigo = RegExp(r'^[0-9]{6}$');
 
-bool pinValido(String pin) => _pin.hasMatch(pin);
+/// Contraseña para autorizar el pago: no vacía y dentro de la política (72).
+bool passwordAutorizacionValida(String password) =>
+    password.isNotEmpty && password.length <= 72;
+
+/// Código de la app autenticadora: exactamente 6 dígitos.
+bool codigoAutenticadorValido(String codigo) => _codigo.hasMatch(codigo);
 
 /// Valida el teléfono y su confirmación. Null si todo está bien.
 ErrorTelefono? validarTelefono(String telefono, String confirmacion) {

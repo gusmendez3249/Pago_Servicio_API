@@ -52,7 +52,11 @@ class MarcoBanda extends StatelessWidget {
     this.cabecera,
     required this.cuerpo,
     this.pie,
+    this.altoMaximo = 0.5,
   });
+
+  /// Fracción máxima del alto de la pantalla que ocupa la franja negra.
+  final double altoMaximo;
 
   /// Título de la barra superior.
   final String? titulo;
@@ -97,13 +101,13 @@ class MarcoBanda extends StatelessWidget {
           children: [
             // Barra y franja forman una sola pieza de metal negro: filo de
             // luz bajo la barra de estado, divisor interno y filo de sombra
-            // abajo. Nunca ocupa más de la mitad del alto: con texto grande
+            // abajo. No pasa de [altoMaximo] del alto (la mitad por omisión): con texto grande
             // se desplaza en lugar de desbordarse.
             SobreNegro(
               child: DecoratedBox(
                 decoration: superficieMetal(filoArriba: false),
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: alto * 0.5),
+                  constraints: BoxConstraints(maxHeight: alto * altoMaximo),
                   child: SingleChildScrollView(
                     physics: const ClampingScrollPhysics(),
                     child: SafeArea(

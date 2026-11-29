@@ -63,6 +63,10 @@ ComprobantePago? comprobanteDesdeJson(Object? json) {
     idServicio: aInt(json['idServicio']),
     idProducto: aInt(json['idProducto']),
     logoUrl: _texto(json['logoUrl']),
+    fechaEnvio: _texto(json['fechaEnvio']),
+    numeroAutorizacion: _texto(json['numeroAutorizacion']),
+    mensajeProveedor: _texto(json['mensajeProveedor']),
+    leyendaProducto: _texto(json['leyendaProducto']),
   );
 }
 
@@ -98,6 +102,7 @@ Map<String, Object?> solicitudAJson(SolicitudPago s) {
     if (!s.esReferencia) 'telefono': s.telefono,
     if (s.esReferencia) 'reference': s.reference,
     if (s.esReferencia) 'idValidacion': s.idValidacion,
-    'twoFA': s.twoFA,
+    'password': s.password,
+    'codigoAutenticador': s.codigoAutenticador,
   };
 }

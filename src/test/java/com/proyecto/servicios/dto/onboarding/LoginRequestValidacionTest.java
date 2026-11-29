@@ -31,8 +31,8 @@ class LoginRequestValidacionTest {
     }
 
     @Test
-    void faceId_ConBandera2_EsValido() {
-        assertTrue(campos(LoginRequest.builder().bandera(2).username("juan_perez").faceIdBiometrico(987654321L).build()).isEmpty());
+    void faceId_YaNoSeAdmite_Bandera2SeRechaza() {
+        assertEquals(Set.of("bandera"), campos(LoginRequest.builder().bandera(2).username("juan_perez").password("Password123!").build()));
     }
 
     @Test
@@ -43,13 +43,8 @@ class LoginRequestValidacionTest {
             assertEquals(1, v.size());
             ConstraintViolation<LoginRequest> c = v.iterator().next();
             assertEquals("password", c.getPropertyPath().toString());
-            assertTrue(c.getMessage().contains("contraseña es requerida"));
+            assertTrue(c.getMessage().contains("contraseña es obligatoria"));
         }
-    }
-
-    @Test
-    void bandera2_SinFaceId_SeReportaEnFaceIdBiometrico() {
-        assertEquals(Set.of("faceIdBiometrico"), campos(LoginRequest.builder().bandera(2).username("juan_perez").password("x").build()));
     }
 
     @Test

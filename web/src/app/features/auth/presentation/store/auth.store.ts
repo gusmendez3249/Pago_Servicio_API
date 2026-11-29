@@ -1,11 +1,18 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { mensajeGenerico } from '../../../../core/error/mensajes-error';
 import { Failure } from '../../../../core/http/result';
-import { Credenciales } from '../../domain/models/sesion';
+import { Credenciales, SegundoFactor } from '../../domain/models/sesion';
 import { LoginUseCase } from '../../domain/use-cases/login.use-case';
 import { LogoutUseCase } from '../../domain/use-cases/logout.use-case';
 
-export type EstadoLogin = 'inactivo' | 'cargando' | 'exito' | 'error';
+export type EstadoLogin = 'inactivo' | 'cargando' | 'codigo' | 'verificando' | 'exito' | 'error';
+
+interface DetalleMotivo {
+  motivo?: string;
+  intentosRestantes?: number;
+}
+
+const detalle = (falla: Failure): DetalleMotivo => (falla.detalle as DetalleMotivo | undefined) ?? {};
 
 export function mensajeLogin(falla: Failure): string {
   switch (falla.tipo) {
@@ -18,6 +25,20 @@ export function mensajeLogin(falla: Failure): string {
     default:
       return mensajeGenerico(falla);
   }
+}
+
+/** Mensaje del segundo paso; nunca el texto del servidor. */
+export function mensajeCodigo(falla: Failure): string {
+  const { motivo, intentosRestantes } = detalle(falla);
+  if (motivo === 'CODIGO_INCORRECTO') {
+    return intentosRestantes === 1
+      ? 'El código no es correcto. Te queda 1 intento.'
+      : `El código no es correcto. Te quedan ${intentosRestantes ?? 'pocos'} intentos.`;
+  }
+  if (motivo === 'DESAFIO_VENCIDO') {
+    return 'El tiempo para escribir el código terminó. Escribe tu contraseña de nuevo.';
+  }
+  return mensajeGenerico(falla);
 }
 
 /** Texto amigable por campo: el detalle que envía el backend nunca se muestra en pantalla. */
@@ -34,8 +55,10 @@ export class AuthStore {
   readonly estado = signal<EstadoLogin>('inactivo');
   readonly mensajeError = signal<string | null>(null);
   readonly erroresCampo = signal<Record<string, string>>({});
+  /** Segundo paso pendiente (contraseña ya validada). */
+  readonly segundoFactor = signal<SegundoFactor | null>(null);
 
-  /** Devuelve true si el login fue exitoso. */
+  /** Primer paso. Devuelve true si la contraseña fue correcta y ahora se pide el código. */
   async iniciarSesion(credenciales: Credenciales): Promise<boolean> {
     this.estado.set('cargando');
     this.mensajeError.set(null);
@@ -43,7 +66,8 @@ export class AuthStore {
 
     const resultado = await this.login.ejecutar(credenciales);
     if (resultado.ok) {
-      this.estado.set('exito');
+      this.segundoFactor.set(resultado.data);
+      this.estado.set('codigo');
       return true;
     }
 
@@ -59,6 +83,35 @@ export class AuthStore {
     return false;
   }
 
+  /** Segundo paso. Devuelve true si el código fue correcto y la sesión ya empezó. */
+  async verificarCodigo(codigo: string): Promise<boolean> {
+    const pendiente = this.segundoFactor();
+    if (!pendiente || this.estado() === 'verificando') return false;
+    this.estado.set('verificando');
+    this.mensajeError.set(null);
+
+    const resultado = await this.login.verificar(pendiente.desafio, codigo);
+    if (resultado.ok) {
+      this.segundoFactor.set(null);
+      this.estado.set('exito');
+      return true;
+    }
+    this.mensajeError.set(mensajeCodigo(resultado));
+    if (detalle(resultado).motivo === 'DESAFIO_VENCIDO') {
+      this.segundoFactor.set(null);
+      this.estado.set('error');
+    } else {
+      this.estado.set('codigo');
+    }
+    return false;
+  }
+
+  /** Regresa al paso de la contraseña. */
+  volverAContrasena(): void {
+    this.segundoFactor.set(null);
+    this.reiniciar();
+  }
+
   limpiarErrorCampo(campo: string): void {
     if (!(campo in this.erroresCampo())) return;
     const { [campo]: _omitido, ...resto } = this.erroresCampo();
@@ -67,6 +120,7 @@ export class AuthStore {
 
   async cerrarSesion(): Promise<void> {
     await this.logout.ejecutar();
+    this.segundoFactor.set(null);
     this.reiniciar();
   }
 

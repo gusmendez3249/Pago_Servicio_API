@@ -25,31 +25,39 @@ public class DatosPersonalesDto {
     // Palabras de letras separadas por UN espacio: sin tabuladores, saltos de línea ni espacios al inicio/fin
     private static final String PALABRAS = "[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ]+( [a-zA-ZáéíóúÁÉÍÓÚüÜñÑ]+)*$";
     private static final String NOMBRE_REGEX = "^" + PALABRAS;
+    // Un solo nombre por campo: letras sin espacios (el segundo y tercer nombre van en sus propios campos)
+    private static final String UNA_PALABRA = "[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ]{2,62}$";
     // Mes 01-12 y día 01-31 de la fecha embebida en CURP / RFC
     private static final String MES_DIA = "(0[1-9]|1[0-2])(0[1-9]|[12]\\d|3[01])";
     // Claves de entidad federativa válidas en la CURP (NE = nacido en el extranjero)
     private static final String ENTIDADES = "(AS|BC|BS|CC|CL|CM|CS|CH|DF|DG|GT|GR|HG|JC|MC|MN|MS|NT|NL|OC|PL|QT|QR|SP|SL|SR|TC|TS|TL|VZ|YN|ZS|NE)";
 
-    @Schema(description = "Primer nombre del cliente", example = "Gustavo")
+    @Schema(description = "Primer nombre del cliente (2 a 62 caracteres)", example = "Gustavo")
     @NotBlank(message = "El nombre es obligatorio")
-    @Size(min = 3, max = 50, message = "El nombre debe tener entre 3 y 50 caracteres")
-    @Pattern(regexp = NOMBRE_REGEX, message = "El nombre solo debe contener letras y espacios simples entre palabras")
+    @Size(min = 2, max = 62, message = "El nombre debe tener entre 2 y 62 caracteres")
+    @Pattern(regexp = "^" + UNA_PALABRA, message = "El nombre debe ser una sola palabra de letras, sin espacios")
     private String nombre;
 
-    @Schema(description = "Segundo nombre opcional", example = "Adolfo")
-    @Size(max = 50, message = "El segundo nombre debe tener máximo 50 caracteres")
-    @Pattern(regexp = "^$|^(?=.{3,50}$)" + PALABRAS, message = "El segundo nombre debe tener entre 3 y 50 caracteres y solo letras y espacios simples entre palabras")
+    @Schema(description = "Segundo nombre opcional (2 a 62 caracteres)", example = "Adolfo")
+    @Size(max = 62, message = "El segundo nombre debe tener máximo 62 caracteres")
+    @Pattern(regexp = "^$|^" + UNA_PALABRA, message = "El segundo nombre debe ser una sola palabra de 2 a 62 letras, sin espacios")
     private String segundoNombre;
 
-    @Schema(description = "Apellido paterno del cliente", example = "Mendez")
+    @Schema(description = "Tercer nombre opcional (2 a 62 caracteres)", example = "Ángel")
+    @Size(max = 62, message = "El tercer nombre debe tener máximo 62 caracteres")
+    @Pattern(regexp = "^$|^" + UNA_PALABRA, message = "El tercer nombre debe ser una sola palabra de 2 a 62 letras, sin espacios")
+    private String tercerNombre;
+
+    // Apellidos: 3 a 60 caracteres, el límite del apellido en el registro de contribuyentes del SAT
+    @Schema(description = "Apellido paterno del cliente (3 a 60 caracteres)", example = "Mendez")
     @NotBlank(message = "El apellido paterno es obligatorio")
-    @Size(min = 3, max = 50, message = "El apellido paterno debe tener mínimo 3 y máximo 50 caracteres")
+    @Size(min = 3, max = 60, message = "El apellido paterno debe tener mínimo 3 y máximo 60 caracteres")
     @Pattern(regexp = NOMBRE_REGEX, message = "El apellido paterno solo debe contener letras y espacios simples entre palabras")
     private String apellidoPaterno;
 
-    @Schema(description = "Apellido materno del cliente", example = "Rodriguez")
+    @Schema(description = "Apellido materno del cliente (3 a 60 caracteres)", example = "Rodriguez")
     @NotBlank(message = "El apellido materno es obligatorio")
-    @Size(min = 3, max = 50, message = "El apellido materno debe tener mínimo 3 y máximo 50 caracteres")
+    @Size(min = 3, max = 60, message = "El apellido materno debe tener mínimo 3 y máximo 60 caracteres")
     @Pattern(regexp = NOMBRE_REGEX, message = "El apellido materno solo debe contener letras y espacios simples entre palabras")
     private String apellidoMaterno;
 

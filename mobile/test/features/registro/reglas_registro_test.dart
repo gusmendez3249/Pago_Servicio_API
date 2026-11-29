@@ -22,17 +22,49 @@ void main() {
     expect(errorRfc('LOPJ8505151A2', 'PERJ950515HDFRMN06'), ErrorRfc.curp);
   });
 
-  test('edad, contraseña, PIN y nombre', () {
+  test('edad, contraseña, nombres y apellidos', () {
     final hoy = DateTime(2026, 11, 27);
     expect(edad(DateTime(2008, 11, 27), hoy), 18);
     expect(edad(DateTime(2008, 11, 28), hoy), 17);
     expect(passwordValida('Password123!'), isTrue);
     expect(passwordValida('password123'), isFalse);
     expect(passwordValida('Pass word1!'), isFalse);
-    expect(pinTrivial('1111'), isTrue);
-    expect(pinTrivial('4321'), isTrue);
-    expect(pinTrivial('4826'), isFalse);
-    expect(nombreValido('Ana'), isTrue);
-    expect(nombreValido('Ana  María'), isFalse);
+    expect(nombreSimpleValido('Li'), isTrue);
+    expect(nombreSimpleValido('L'), isFalse);
+    expect(nombreSimpleValido('Ana María'), isFalse,
+        reason: 'un nombre por campo');
+    expect(nombreSimpleValido('A' * 62), isTrue);
+    expect(nombreSimpleValido('A' * 63), isFalse);
+    expect(apellidoValido('De la Cruz'), isTrue);
+    expect(apellidoValido('Li'), isFalse);
+    expect(apellidoValido('A' * 60), isTrue);
+    expect(apellidoValido('A' * 61), isFalse);
+  });
+
+  test('correo con formato estricto', () {
+    for (final valido in ['ana@gmail.com', 'ana.lopez+banco@correo.com.mx']) {
+      expect(patronCorreo.hasMatch(valido), isTrue, reason: valido);
+    }
+    for (final invalido in [
+      'ana@gmail',
+      'ana..lopez@gmail.com',
+      '.ana@gmail.com',
+      'ana.@gmail.com',
+      'ana@-gmail.com',
+      'ana@gmail.c',
+      'ana@gmail.c0m',
+      'ana@@gmail.com',
+    ]) {
+      expect(patronCorreo.hasMatch(invalido), isFalse, reason: invalido);
+    }
+  });
+
+  test('usuarioBase: nombre.apellido sin acentos ni ñ, igual que el backend', () {
+    expect(usuarioBase('Laura', 'García'), 'laura.garcia');
+    expect(usuarioBase('Inés', 'De la Cruz'), 'ines.delacruz');
+    expect(usuarioBase('Ñuria', 'Núñez'), 'nuria.nunez');
+    expect(usuarioBase('Maximilianoalejandroo', 'Hernandezgutierrezlopez'),
+        'maximilianoalejandro.hernandezgutierrezlo');
+    expect(usuarioBase('', 'García'), '');
   });
 }

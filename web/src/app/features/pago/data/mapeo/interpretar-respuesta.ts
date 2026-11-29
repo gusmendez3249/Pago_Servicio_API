@@ -29,9 +29,10 @@ function interpretarFalloPago(f: Failure): SalidaPago {
       return { tipo: 'rechazado', motivo: motivoRechazoDe(pago?.motivo ?? motivo), pago };
     }
     case 403:
-      return motivo === 'PIN_INCORRECTO' ? { tipo: 'pinIncorrecto', intentosRestantes } : { tipo: 'generico' };
+      if (motivo === 'AUTORIZACION_INCORRECTA') return { tipo: 'autorizacionIncorrecta', intentosRestantes };
+      return motivo === 'SIN_AUTENTICADOR' ? { tipo: 'sinAutenticador' } : { tipo: 'generico' };
     case 423:
-      return { tipo: 'pinBloqueado' };
+      return { tipo: 'autorizacionBloqueada' };
     case 428:
       return { tipo: 'validacionRequerida' };
     case 400:

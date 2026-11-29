@@ -41,9 +41,9 @@ class LayawayClienteRequestValidacionTest {
                 .datosContacto(DatosContactoDto.builder().correo("juan.perez@email.com").telefonoMovil(5512345678L).build())
                 .domicilio(DomicilioDto.builder().calle("Av. Reforma").numeroExterior("100").colonia("Centro")
                         .municipio("Cuauhtémoc").estado("CDMX").codigoPostal("06000").pais("México").build())
-                .informacionLaboral(InformacionLaboralDto.builder().ocupacion("Desarrollador").empresa("Empresa X")
-                        .ingresoMensual(new BigDecimal("30000.00")).build())
-                .loginCredenciales(LoginCredencialesDto.builder().username("juan_perez").password("Password123!").pin("4831").build())
+                .informacionLaboral(InformacionLaboralDto.builder().ocupacion("Desarrollador de software").empresa("Empresa X")
+                        .rangoIngreso("25001_40000").build())
+                .loginCredenciales(LoginCredencialesDto.builder().username("juan_perez").password("Password123!").build())
                 .build();
     }
 
@@ -78,6 +78,22 @@ class LayawayClienteRequestValidacionTest {
     @Test
     void altaCompleta_EsValida() {
         assertTrue(errores(alta).isEmpty(), () -> errores(alta).toString());
+    }
+
+    @Test
+    void altaSinUsuario_EsValida_PorqueSeGenera() {
+        alta.getLoginCredenciales().setUsername(null);
+        assertTrue(errores(alta).isEmpty(), () -> errores(alta).toString());
+    }
+
+    @Test
+    void numeroExterior_SoloDigitosHasta10() {
+        for (String malo : new String[]{"12A", "12-B", "S/N", "12345678901", " 12"}) {
+            alta.getDomicilio().setNumeroExterior(malo);
+            assertTrue(errores(alta).containsKey("domicilio.numeroExterior"), malo);
+        }
+        alta.getDomicilio().setNumeroExterior("1234567890");
+        assertTrue(errores(alta).isEmpty());
     }
 
     @Test
@@ -120,39 +136,12 @@ class LayawayClienteRequestValidacionTest {
     @Test
     void alta_SinSecciones_ReportaCadaSeccionObligatoria() {
         Map<String, String> e = errores(LayawayClienteRequest.builder().bandera(1).build());
-        assertEquals(Set.of("datosPersonales", "datosContacto", "domicilio", "informacionLaboral", "loginCredenciales.pin"), e.keySet());
+        assertEquals(Set.of("datosPersonales", "datosContacto", "domicilio", "informacionLaboral"), e.keySet());
         assertTrue(e.get("domicilio").contains("obligatorio"));
     }
 
     @Test
-    void alta_SinPin_SeRechazaPorqueAutorizaLosPagos() {
-        alta.getLoginCredenciales().setPin(null);
-        assertTrue(errores(alta).get("loginCredenciales.pin").contains("obligatorio"));
-
-        alta.setLoginCredenciales(null);
-        assertTrue(errores(alta).containsKey("loginCredenciales.pin"));
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"123", "12345", "12a4", " 483", ""})
-    void alta_PinConFormatoInvalido_SeRechaza(String pin) {
-        alta.getLoginCredenciales().setPin(pin);
-        assertEquals("El PIN debe tener exactamente 4 dígitos numéricos", errores(alta).get("loginCredenciales.pin"));
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"0000", "7777", "1234", "6789", "4321", "9876"})
-    void pinTrivial_SeRechazaAlRegistrarYAlActualizar(String pin) {
-        alta.getLoginCredenciales().setPin(pin);
-        assertTrue(errores(alta).get("loginCredenciales.pin").contains("consecutivo"), pin);
-
-        LayawayClienteRequest actualizar = LayawayClienteRequest.builder().bandera(2).filtros(curp("PERJ950515HDFRMN01"))
-                .loginCredenciales(LoginCredencialesDto.builder().username("juan_perez").pin(pin).build()).build();
-        assertTrue(errores(actualizar).containsKey("loginCredenciales.pin"), pin);
-    }
-
-    @Test
-    void actualizar_SinPin_EsValido() {
+    void actualizar_SoloContrasena_EsValido() {
         LayawayClienteRequest actualizar = LayawayClienteRequest.builder().bandera(2).filtros(curp("PERJ950515HDFRMN01"))
                 .loginCredenciales(LoginCredencialesDto.builder().username("juan_perez").password("NuevaClave#2026").build()).build();
         assertTrue(errores(actualizar).isEmpty(), () -> errores(actualizar).toString());
@@ -198,7 +187,7 @@ class LayawayClienteRequestValidacionTest {
 
     @Test
     void cuerpoInvalido_ReportaCadaCampoConSuMensaje() {
-        alta.getDatosPersonales().setNombre("Li");
+        alta.getDatosPersonales().setNombre("L");
         alta.getDatosPersonales().setSexo("masculino");
         alta.getLoginCredenciales().setPassword("debil");
         Map<String, String> e = errores(alta);
@@ -256,5 +245,18 @@ class LayawayClienteRequestValidacionTest {
         FiltrosClienteDto f = new FiltrosClienteDto();
         f.registrarCampoDesconocido("nombre", "f");
         assertTrue(errores(LayawayClienteRequest.builder().bandera(4).filtros(f).build()).containsKey("filtros.sinCamposDesconocidos"));
+    }
+
+    @Test
+    void ocupacionYRangoDeIngreso_DebenSerDelCatalogo() {
+        alta.getInformacionLaboral().setOcupacion("Astronauta de Marte");
+        alta.getInformacionLaboral().setRangoIngreso("MILLONARIO");
+        Map<String, String> e = errores(alta);
+        assertTrue(e.containsKey("informacionLaboral.ocupacionDelCatalogo"), e.toString());
+        assertTrue(e.containsKey("informacionLaboral.rangoIngresoDelCatalogo"), e.toString());
+
+        alta.getInformacionLaboral().setOcupacion("desarrollador DE SOFTWARE");
+        alta.getInformacionLaboral().setRangoIngreso("10001_15000");
+        assertTrue(errores(alta).isEmpty(), () -> errores(alta).toString());
     }
 }

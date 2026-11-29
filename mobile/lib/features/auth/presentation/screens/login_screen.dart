@@ -10,6 +10,7 @@ import '../../../../shared/widgets/banner_mensaje.dart';
 import '../../../../shared/widgets/enlace.dart';
 import '../../../../shared/widgets/logo_bangus.dart';
 import '../providers/login_controller.dart';
+import '../widgets/paso_codigo.dart';
 import '../widgets/validadores_login.dart';
 import '../../../../shared/entrada/entrada.dart';
 
@@ -93,11 +94,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const _TituloLogin(),
-                  const SizedBox(height: Esp.x8),
-                  _formulario(context),
-                ],
+                children: _contenido(context),
               ),
             ),
           ),
@@ -131,11 +128,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   constraints: const BoxConstraints(maxWidth: 380),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const _TituloLogin(),
-                      const SizedBox(height: Esp.x8),
-                      _formulario(context),
-                    ],
+                    children: _contenido(context),
                   ),
                 ),
               ),
@@ -144,6 +137,37 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ),
       ],
     );
+  }
+
+  /// Título y formulario del paso actual: contraseña o código del autenticador.
+  List<Widget> _contenido(BuildContext context) {
+    final factor =
+        ref.watch(loginControllerProvider.select((s) => s.segundoFactor));
+    if (factor == null) {
+      return [
+        const _TituloLogin(
+          titulo: 'Inicia sesión',
+          subtitulo: 'Paga luz, agua, teléfono y recargas con el usuario y la '
+              'contraseña de tu banca.',
+        ),
+        const SizedBox(height: Esp.x8),
+        _formulario(context),
+      ];
+    }
+    return [
+      _TituloLogin(
+        titulo: factor.alta != null
+            ? 'Activa tu app autenticadora'
+            : 'Confirma que eres tú',
+        subtitulo: factor.alta != null
+            ? 'Tu cuenta se protege con un código que cambia cada 30 '
+                'segundos. Solo lo configuras una vez.'
+            : 'Escribe el código de 6 dígitos que muestra tu app '
+                'autenticadora.',
+      ),
+      const SizedBox(height: Esp.x8),
+      PasoCodigo(key: ValueKey(factor.desafio), factor: factor),
+    ];
   }
 
   Widget _formulario(BuildContext context) {
@@ -317,7 +341,10 @@ class FotoLogin extends StatelessWidget {
 }
 
 class _TituloLogin extends StatelessWidget {
-  const _TituloLogin();
+  const _TituloLogin({required this.titulo, required this.subtitulo});
+
+  final String titulo;
+  final String subtitulo;
 
   @override
   Widget build(BuildContext context) {
@@ -328,7 +355,7 @@ class _TituloLogin extends StatelessWidget {
         Semantics(
           header: true,
           child: Text(
-            'Inicia sesión',
+            titulo,
             style: estiloTitular(
               tamano: Escala.s40,
               color: colores.texto,
@@ -337,8 +364,7 @@ class _TituloLogin extends StatelessWidget {
         ),
         const SizedBox(height: Esp.x2),
         Text(
-          'Paga luz, agua, teléfono y recargas con el usuario y la '
-          'contraseña de tu banca.',
+          subtitulo,
           style: estiloTexto(
             tamano: Escala.s14,
             altura: 1.4,

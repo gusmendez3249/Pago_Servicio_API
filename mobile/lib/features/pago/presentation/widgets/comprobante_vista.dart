@@ -76,12 +76,20 @@ class ComprobanteVista extends StatelessWidget {
     final colores = ColoresApp.de(context);
     final c = comprobante;
     final exitoso = c.estatus == EstatusPago.confirmada;
+    final rechazada = c.estatus == EstatusPago.rechazada;
     final servicio = c.servicio ?? servicioPorDefecto;
     final producto = c.producto ?? productoPorDefecto;
     final total = c.monto ?? totalPorDefecto;
-    final operacion =
-        c.tieneFolio ? c.folio : (c.identificadorOperacion ?? c.upc);
-    final fecha = formatearFechaHistorial(c.fechaTransaccion);
+    // En un rechazo se identifica con el UPC enviado y la fecha enviada
+    final operacion = rechazada
+        ? (c.upc ?? c.identificadorOperacion)
+        : (c.tieneFolio ? c.folio : (c.identificadorOperacion ?? c.upc));
+    final fecha = formatearFechaHistorial(
+        rechazada ? (c.fechaEnvio ?? c.fechaTransaccion) : c.fechaTransaccion);
+    final mensajeRechazo = c.mensajeProveedor ??
+        (c.motivo == MotivoPago.errorGestoPago
+            ? TextosPago.errorGestoPagoTitulo
+            : TextosPago.rechazadoTitulo);
     final tipo = tipoEstadoDe(c.estatus);
     final leyenda = exitoso ? c.leyenda : null;
     final pin = exitoso ? c.pinServicio : null;
@@ -94,7 +102,8 @@ class ComprobanteVista extends StatelessWidget {
       cabecera: CabeceraEstado(
         tipo: tipo,
         titulo: tituloEstado(c.estatus),
-        etiquetaImporte: TextosPago.totalEtiqueta,
+        etiquetaImporte:
+            rechazada ? TextosPago.importeRechazo : TextosPago.totalEtiqueta,
         importe: total == null ? '—' : formatearMoneda(total),
       ),
       children: [
@@ -150,18 +159,28 @@ class ComprobanteVista extends StatelessWidget {
                     FilaDato(TextosPago.referencia, c.referenciaEnmascarada!),
                   if (c.numCuenta != null)
                     FilaDato(TextosPago.cuenta, c.numCuenta!),
-                  if (fecha != null) FilaDato(TextosPago.fechaHora, fecha),
+                  if (fecha != null)
+                    FilaDato(
+                      rechazada ? TextosPago.fechaPago : TextosPago.fechaHora,
+                      fecha,
+                    ),
                   FilaDato(
                     TextosPago.estatus,
                     TextosPago.estatusTexto(c.estatus),
                   ),
+                  if (rechazada) FilaDato(TextosPago.mensaje, mensajeRechazo),
+                  if (rechazada && c.numeroAutorizacion != null)
+                    FilaDato(
+                        TextosPago.numeroAutorizacion, c.numeroAutorizacion!),
                 ],
               ),
               const Divider(),
               FilaCopiable(
-                etiqueta: c.tieneFolio
-                    ? TextosPago.folio
-                    : TextosPago.numeroOperacion,
+                etiqueta: rechazada
+                    ? TextosPago.upc
+                    : c.tieneFolio
+                        ? TextosPago.folio
+                        : TextosPago.numeroOperacion,
                 valor: operacion ?? '—',
               ),
               if (pin != null) ...[
@@ -171,6 +190,20 @@ class ComprobanteVista extends StatelessWidget {
               if (mostrarMotivo && c.estatus == EstatusPago.rechazada) ...[
                 const SizedBox(height: Esp.x3),
                 Text(TextosPago.motivoRechazo(c.motivo), style: nota),
+              ],
+              if (rechazada && c.leyendaProducto != null) ...[
+                const Divider(height: Esp.x8),
+                Semantics(
+                  header: true,
+                  child: Text(TextosPago.aclaraciones,
+                      style: tema.textTheme.titleSmall),
+                ),
+                const SizedBox(height: Esp.x2),
+                Text(
+                  c.leyendaProducto!,
+                  key: const ValueKey('comprobante-aclaraciones'),
+                  style: nota?.copyWith(color: colores.textoSecundario),
+                ),
               ],
               if (leyenda != null) ...[
                 const SizedBox(height: Esp.x3),

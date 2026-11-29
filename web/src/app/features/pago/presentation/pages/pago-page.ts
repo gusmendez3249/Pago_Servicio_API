@@ -1,3 +1,4 @@
+import type { Autorizacion } from '../../domain/models/pago';
 import { ChangeDetectionStrategy, Component, OnDestroy, computed, effect, inject, untracked } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
@@ -15,7 +16,7 @@ import { ResultadoPagoVista } from '../components/resultado-pago';
 import { ResumenPago } from '../components/resumen-pago';
 import { PagoStore } from '../store/pago.store';
 
-/** Pantalla de pago: orquesta captura, resumen, confirmación con PIN y resultado según el estado del store. */
+/** Pantalla de pago: orquesta captura, resumen, confirmación (contraseña + autenticador) y resultado. */
 @Component({
   selector: 'app-pago-page',
   imports: [CabeceraFlujo, CapturaDatos, LogoServicio, ModalConfirmacion, Pasos, ResultadoPagoVista, ResumenPago],
@@ -105,7 +106,7 @@ import { PagoStore } from '../store/pago.store';
       <app-modal-confirmacion
         [total]="store.total() ?? 0"
         [procesando]="store.procesando()"
-        [aviso]="store.avisoPin()"
+        [aviso]="store.avisoAutorizacion()"
         (confirmar)="confirmar($event)"
         (cancelar)="store.cancelarConfirmacion()"
       />
@@ -204,8 +205,8 @@ export class PagoPage implements OnDestroy {
     this.store.salir();
   }
 
-  protected confirmar(pin: string): void {
-    void this.store.confirmar(pin);
+  protected confirmar(autorizacion: Autorizacion): void {
+    void this.store.confirmar(autorizacion);
   }
 
   /** Aviso del navegador al cerrar o recargar mientras el pago está en proceso. */

@@ -11,7 +11,13 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 
 /**
  * Único lugar donde se arma un {@link PagoServicioResponse} a partir de una operación guardada: lo usan el pago, la
@@ -88,7 +94,55 @@ public class PagoServicioMapper {
                 .idProducto(tx.getIdProducto())
                 .logoUrl(presentacion.logoUrl(tx.getIdServicio()))
                 .fechaTransaccion(tx.getFechaTransaccion())
+                .fechaEnvio(fechaEnvio(tx.getPayloadSendtx()))
+                .numeroAutorizacion(motivo != null ? tx.getNumAutorizacion() : null)
+                .mensajeProveedor(mensajeProveedor(tx, motivo))
+                .leyendaProducto(motivo != null ? textoPlano(tx.getLeyendaProducto(), MAX_LEYENDA) : null)
                 .build();
+    }
+
+    static final int MAX_MENSAJE_PROVEEDOR = 160;
+    static final int MAX_LEYENDA = 2000;
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final DateTimeFormatter HORA_LOCAL = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+
+    /** La horaLocal que se envió a Gesto Pago (yyyyMMddHHmmss en el JSON de sendTx guardado). */
+    static LocalDateTime fechaEnvio(String payloadJson) {
+        if (payloadJson == null || payloadJson.isBlank()) {
+            return null;
+        }
+        try {
+            JsonNode hora = JSON.readTree(payloadJson).get("horaLocal");
+            return hora == null || !hora.isTextual() ? null : LocalDateTime.parse(hora.asText(), HORA_LOCAL);
+        } catch (JsonProcessingException | DateTimeParseException exception) {
+            return null;
+        }
+    }
+
+    /**
+     * Mensaje de Gesto Pago para el comprobante de un rechazo del proveedor. No se devuelve en los errores propios de
+     * Gesto Pago (05/55): ese texto trae datos internos (IP, dispositivo). Ni cuando no hubo respuesta.
+     */
+    static String mensajeProveedor(TransaccionPagoEntity tx, MotivoPago motivo) {
+        if (motivo == null || motivo == MotivoPago.ERROR_GESTOPAGO || motivo == MotivoPago.PROVEEDOR_NO_DISPONIBLE
+                || tx.getCodigoRespuesta() == null) {
+            return null;
+        }
+        String texto = textoPlano(tx.getTextoRespuesta(), MAX_MENSAJE_PROVEEDOR);
+        // Un volcado de datos ({clave=valor, ...}) no es un mensaje para el cliente
+        return texto == null || texto.startsWith("{") || texto.contains("=") ? null : texto;
+    }
+
+    /** Una sola línea, sin etiquetas ni caracteres de control y recortado. */
+    static String textoPlano(String texto, int maximo) {
+        if (texto == null) {
+            return null;
+        }
+        String limpio = texto.replaceAll("<[^>]*>", " ").replaceAll("[\\p{Cntrl}<>]+", " ").replaceAll("\\s+", " ").trim();
+        if (limpio.isEmpty()) {
+            return null;
+        }
+        return limpio.length() > maximo ? limpio.substring(0, maximo).trim() : limpio;
     }
 
     /** Folio; si no hay, id de transacción; si no hay, el upc (que siempre existe). */

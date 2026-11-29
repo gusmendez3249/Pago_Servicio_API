@@ -17,8 +17,21 @@
 
   <section class="login__zona" aria-labelledby="login-titulo">
     <div class="login__formulario">
-      <h1 id="login-titulo">Inicia sesión</h1>
-      <p class="login__ayuda">Paga luz, agua, teléfono y recargas con el usuario y la contraseña de tu banca.</p>
+      @if (store.segundoFactor(); as factor) {
+        <h1 id="login-titulo" #tituloCodigo tabindex="-1">
+          {{ factor.alta ? 'Activa tu app autenticadora' : 'Confirma que eres tú' }}
+        </h1>
+        <p class="login__ayuda">
+          @if (factor.alta) {
+            Tu cuenta se protege con un código que cambia cada 30 segundos. Solo tienes que configurarlo una vez.
+          } @else {
+            Escribe el código de 6 dígitos que muestra tu app autenticadora.
+          }
+        </p>
+      } @else {
+        <h1 id="login-titulo">Inicia sesión</h1>
+        <p class="login__ayuda">Paga luz, agua, teléfono y recargas con el usuario y la contraseña de tu banca.</p>
+      }
 
       <div class="login__avisos" aria-live="polite" role="status">
         @if (sesion.aviso(); as aviso) {
@@ -38,6 +51,52 @@
         }
       </div>
 
+      @if (store.segundoFactor(); as factor) {
+        @if (factor.alta; as alta) {
+          <ol class="login__pasos">
+            <li>Instala Google Authenticator o Microsoft Authenticator en tu teléfono.</li>
+            <li>En la app, agrega una cuenta y escanea este código.</li>
+          </ol>
+          <img class="login__qr" [src]="alta.qr" width="200" height="200" alt="Código QR para agregar BanGus a tu app autenticadora" />
+          <p class="login__clave-ayuda">¿No puedes escanearlo? Escribe esta clave en la app:</p>
+          <p class="login__clave">
+            <code>{{ claveAgrupada(alta.secreto) }}</code>
+            <button type="button" class="enlace" (click)="copiarClave(alta.secreto)">{{ claveCopiada() ? 'Copiada' : 'Copiar' }}</button>
+          </p>
+        }
+
+        <form [formGroup]="formularioCodigo" (ngSubmit)="verificar()" novalidate>
+          <div class="campo">
+            <label class="campo__etiqueta" for="codigo">Código de 6 dígitos</label>
+            <input
+              #campoCodigo
+              id="codigo" appEntrada="digitos"
+              class="campo__input campo__input--grande login__codigo"
+              type="text"
+              maxlength="6"
+              formControlName="codigo"
+              placeholder=" "
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              [attr.aria-invalid]="mensajeCodigoCampo() ? 'true' : null"
+              [attr.aria-describedby]="mensajeCodigoCampo() ? 'codigo-error' : 'codigo-ayuda'"
+              (input)="alEscribirCodigo()"
+            />
+            <p class="campo__ayuda" id="codigo-ayuda">El código cambia cada 30 segundos.</p>
+            <p class="campo__error" id="codigo-error" aria-live="polite">{{ mensajeCodigoCampo() }}</p>
+          </div>
+
+          <button class="btn btn--bloque login__enviar" type="submit" [disabled]="store.estado() === 'verificando'">
+            @if (store.estado() === 'verificando') {
+              <span class="spinner" aria-hidden="true"></span>
+              Verificando…
+            } @else {
+              Verificar e ingresar
+            }
+          </button>
+        </form>
+        <p class="login__registro"><button type="button" class="enlace" (click)="volver()">Volver a escribir la contraseña</button></p>
+      } @else {
       <form [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
         <div class="campo">
           <label class="campo__etiqueta" for="username">Usuario</label>
@@ -93,6 +152,7 @@
         </button>
       </form>
       <p class="login__registro">¿Aún no tienes cuenta? <a class="enlace" routerLink="/registro">Crear cuenta</a></p>
+      }
     </div>
   </section>
 </main>

@@ -42,4 +42,9 @@ public interface UsuarioLoginRepository extends JpaRepository<UsuarioLoginEntity
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from UsuarioLoginEntity u where u.id = :id")
     Optional<UsuarioLoginEntity> findByIdParaActualizar(@Param("id") Long id);
+
+    /** Bloquea la fila del usuario dueño del desafío: dos verificaciones simultáneas no pueden usar el mismo código. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from UsuarioLoginEntity u left join fetch u.cliente where u.desafioHash = :hash")
+    Optional<UsuarioLoginEntity> findByDesafioHashParaActualizar(@Param("hash") String hash);
 }

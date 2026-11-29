@@ -52,6 +52,8 @@ dependencies {
 
     implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-xml'
     implementation 'org.springframework.boot:spring-boot-starter-data-redis'
+    // QR del alta en la app autenticadora (solo el núcleo: el PNG se dibuja con ImageIO)
+    implementation 'com.google.zxing:core:3.5.3'
 
     compileOnly "org.projectlombok:lombok:${lombokVersion}"
     annotationProcessor "org.projectlombok:lombok:${lombokVersion}"

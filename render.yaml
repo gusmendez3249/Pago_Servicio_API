@@ -49,6 +49,9 @@ services:
         value: ejecutivo.admin
       - key: APP_EJECUTIVO_PASSWORD
         sync: false
+      # Clave AES-256 (32 bytes en Base64) que cifra las claves de la app autenticadora; sin ella el API no arranca
+      - key: APP_TOTP_CLAVE
+        sync: false
       - key: GESTOPAGO_ID_DISTRIBUIDOR
         sync: false
       - key: GESTOPAGO_CODIGO_DISPOSITIVO

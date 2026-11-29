@@ -1,0 +1,68 @@
+/* Buscador de catálogo: mismo campo que el resto del formulario, con la lista pegada debajo */
+:host {
+  display: block;
+}
+
+.buscador-catalogo {
+  margin-bottom: 0;
+}
+
+.buscador-catalogo__input {
+  padding-right: calc(var(--s-4) + 24px);
+}
+
+.buscador-catalogo__lupa {
+  position: absolute;
+  top: 16px;
+  right: var(--s-4);
+  width: 24px;
+  height: 24px;
+  color: var(--texto-2);
+  pointer-events: none;
+}
+
+.buscador-catalogo__lista {
+  position: absolute;
+  z-index: 20;
+  top: 56px;
+  left: 0;
+  right: 0;
+  max-height: 288px;
+  margin: 0;
+  padding: var(--s-1) 0;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--superficie);
+  border: 1px solid var(--borde);
+  border-top: 0;
+  border-radius: 0 0 var(--r-control) var(--r-control);
+  box-shadow: var(--sombra-modal);
+}
+
+.buscador-catalogo__opcion {
+  padding: var(--s-3) var(--s-4);
+  color: var(--texto);
+  cursor: pointer;
+  line-height: 1.3;
+
+  strong {
+    font-weight: 700;
+  }
+}
+
+.buscador-catalogo__opcion--activa {
+  background: var(--campo);
+  box-shadow: inset 3px 0 0 var(--texto);
+}
+
+.buscador-catalogo__vacio {
+  padding: var(--s-3) var(--s-4);
+  color: var(--texto-2);
+  font-size: var(--t-14);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .buscador-catalogo__opcion {
+    transition: background-color 0.1s;
+  }
+}

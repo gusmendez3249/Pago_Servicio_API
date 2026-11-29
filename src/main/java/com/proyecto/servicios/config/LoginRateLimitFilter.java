@@ -20,7 +20,7 @@ import java.time.Duration;
 import java.util.function.LongSupplier;
 
 /**
- * Limita los intentos de POST /api/v1/auth/login por IP (ventana fija de 1 minuto) y responde 429.
+ * Limita los intentos de POST /api/v1/auth/login y /api/v1/auth/login/verificar por IP (ventana fija de 1 minuto) y responde 429.
  *
  * El bloqueo por cuenta de AuthService no frena a quien prueba muchas cuentas desde una misma IP, ni a quien
  * bloquea a propósito la cuenta del ejecutivo con intentos fallidos; este límite cubre ambos casos.
@@ -35,6 +35,7 @@ import java.util.function.LongSupplier;
 public class LoginRateLimitFilter extends OncePerRequestFilter {
 
     static final String RUTA_LOGIN = "/api/v1/auth/login";
+    static final String RUTA_VERIFICAR = "/api/v1/auth/login/verificar";
 
     private final int maxIntentos;
     private final String encabezadoIp;
@@ -60,7 +61,8 @@ public class LoginRateLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !("POST".equals(request.getMethod()) && RUTA_LOGIN.equals(request.getRequestURI()));
+        return !("POST".equals(request.getMethod())
+                && (RUTA_LOGIN.equals(request.getRequestURI()) || RUTA_VERIFICAR.equals(request.getRequestURI())));
     }
 
     @Override

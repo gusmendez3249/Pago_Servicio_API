@@ -25,4 +25,7 @@ public class LoginResponse {
     /** Minutos de inactividad tras los cuales vence la sesión. */
     private Integer expiraEnMinutos;
     private String rol;
+
+    /** Presente cuando falta el segundo paso (código de la app autenticadora); entonces no hay token todavía. */
+    private SegundoFactorResponse segundoFactor;
 }

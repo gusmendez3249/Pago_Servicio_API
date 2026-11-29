@@ -16,13 +16,13 @@ import lombok.NoArgsConstructor;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class DetalleErrorPago {
 
-    @Schema(description = "Motivo enumerado del error", example = "PIN_INCORRECTO")
+    @Schema(description = "Motivo enumerado del error", example = "AUTORIZACION_INCORRECTA")
     private MotivoPago motivo;
 
-    @Schema(description = "Intentos de PIN que quedan antes del bloqueo (solo en PIN_INCORRECTO)", example = "2")
+    @Schema(description = "Intentos que quedan antes del bloqueo (CODIGO_INCORRECTO y AUTORIZACION_INCORRECTA)", example = "2")
     private Integer intentosRestantes;
 
-    @Schema(description = "Minutos que dura el bloqueo del PIN (solo en PIN_BLOQUEADO)", example = "15")
+    @Schema(description = "Minutos que dura el bloqueo (solo en AUTORIZACION_BLOQUEADA)", example = "15")
     private Integer minutosBloqueo;
 
     public static DetalleErrorPago de(MotivoPago motivo) {

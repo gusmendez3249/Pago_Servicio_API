@@ -124,8 +124,8 @@ describe('PagoStore', () => {
     pagar.mockReturnValue(new Promise<SalidaPago>((r) => (resolver = r)));
     preparar();
     await hastaConfirmando();
-    const a = store.confirmar('1234');
-    const b = store.confirmar('1234');
+    const a = store.confirmar({ password: 'Clave#2026x', codigo: '123400' });
+    const b = store.confirmar({ password: 'Clave#2026x', codigo: '123400' });
     expect(store.estado()).toBe('procesando');
     resolver({ tipo: 'exitoso', pago: pago() });
     await Promise.all([a, b]);
@@ -136,9 +136,9 @@ describe('PagoStore', () => {
   it('envía el cuerpo esperado con la llave y el PIN solo en la solicitud', async () => {
     preparar();
     await hastaConfirmando();
-    await store.confirmar('4321');
+    await store.confirmar({ password: 'Clave#2026x', codigo: '432100' });
     const [solicitud, llave] = pagar.mock.calls[0];
-    expect(solicitud).toEqual({ numCuenta: '695429041188', idSer: 5, idProd: 7, monto: 100, twoFA: '4321', esReferencia: false, telefono: '5551234567' });
+    expect(solicitud).toEqual({ numCuenta: '695429041188', idSer: 5, idProd: 7, monto: 100, password: 'Clave#2026x', codigoAutenticador: '432100', esReferencia: false, telefono: '5551234567' });
     expect(llave).toMatch(/^[0-9a-f-]{36}$/);
     expect(JSON.stringify(store.resultado())).not.toContain('4321');
   });
@@ -147,25 +147,25 @@ describe('PagoStore', () => {
     preparar();
     await store.iniciar({ producto: LUZ, referencia: { referencia: 'ABC', idValidacion: 'uuid-1', verificacion: 'EN_LINEA', montoAPagar: 80 } });
     store.pagar();
-    await store.confirmar('1234');
-    expect(pagar.mock.calls[0][0]).toEqual({ numCuenta: '695429041188', idSer: 1, idProd: 2, monto: 80, twoFA: '1234', esReferencia: true, reference: 'ABC', idValidacion: 'uuid-1' });
+    await store.confirmar({ password: 'Clave#2026x', codigo: '123400' });
+    expect(pagar.mock.calls[0][0]).toEqual({ numCuenta: '695429041188', idSer: 1, idProd: 2, monto: 80, password: 'Clave#2026x', codigoAutenticador: '123400', esReferencia: true, reference: 'ABC', idValidacion: 'uuid-1' });
   });
 
   it('PIN incorrecto: vuelve a confirmando conservando resumen y llave', async () => {
     preparar();
     await hastaConfirmando();
-    pagar.mockResolvedValueOnce({ tipo: 'pinIncorrecto', intentosRestantes: 2 });
-    await store.confirmar('1111');
+    pagar.mockResolvedValueOnce({ tipo: 'autorizacionIncorrecta', intentosRestantes: 2 });
+    await store.confirmar({ password: 'Clave#2026x', codigo: '111100' });
     expect(store.estado()).toBe('confirmando');
-    expect(store.avisoPin()).toBe('PIN incorrecto. Te quedan 2 intentos.');
+    expect(store.avisoAutorizacion()).toBe('La contraseña o el código no son correctos. Te quedan 2 intentos.');
     expect(store.resumen()).not.toBeNull();
-    await store.confirmar('2222');
+    await store.confirmar({ password: 'Clave#2026x', codigo: '222200' });
     expect(pagar.mock.calls[1][1]).toBe(pagar.mock.calls[0][1]);
   });
 
-  it('423 => error PIN_BLOQUEADO; 428 => VALIDACION_EXPIRADA; otros => GENERICO', async () => {
+  it('423 => error AUTORIZACION_BLOQUEADA; 428 => VALIDACION_EXPIRADA; otros => GENERICO', async () => {
     const casos: [SalidaPago, string][] = [
-      [{ tipo: 'pinBloqueado' }, 'PIN_BLOQUEADO'],
+      [{ tipo: 'autorizacionBloqueada' }, 'AUTORIZACION_BLOQUEADA'],
       [{ tipo: 'validacionRequerida' }, 'VALIDACION_EXPIRADA'],
       [{ tipo: 'generico' }, 'GENERICO'],
     ];
@@ -174,7 +174,7 @@ describe('PagoStore', () => {
       pagar.mockResolvedValue(salida);
       preparar();
       await hastaConfirmando();
-      await store.confirmar('1234');
+      await store.confirmar({ password: 'Clave#2026x', codigo: '123400' });
       expect(store.estado()).toBe('error');
       expect(store.motivoError()).toBe(motivo);
       sesion.cerrar();
@@ -186,7 +186,7 @@ describe('PagoStore', () => {
     await hastaConfirmando();
     pagar.mockResolvedValueOnce({ tipo: 'saldoInsuficiente' });
     cuentasMias.mockResolvedValue({ tipo: 'cuentas', cuentas: [{ ...CUENTA, saldo: 30 }] });
-    await store.confirmar('1234');
+    await store.confirmar({ password: 'Clave#2026x', codigo: '123400' });
     expect(store.estado()).toBe('resumen');
     expect(store.resumen()?.saldo).toBe(30);
     expect(store.resumen()?.saldoInsuficiente).toBe(true);
@@ -196,7 +196,7 @@ describe('PagoStore', () => {
     preparar();
     await hastaConfirmando();
     pagar.mockResolvedValueOnce({ tipo: 'rechazado', motivo: 'SERVICIO_NO_DISPONIBLE', pago: null });
-    await store.confirmar('1234');
+    await store.confirmar({ password: 'Clave#2026x', codigo: '123400' });
     expect(store.estado()).toBe('rechazado');
     expect(store.motivoRechazo()).toBe('SERVICIO_NO_DISPONIBLE');
     expect(store.cuentas()).toEqual([]);
@@ -207,7 +207,7 @@ describe('PagoStore', () => {
     pagar.mockResolvedValue({ tipo: 'sinRed' });
     preparar();
     await hastaConfirmando();
-    await store.confirmar('1234');
+    await store.confirmar({ password: 'Clave#2026x', codigo: '123400' });
     expect(store.estado()).toBe('pendiente');
     expect(store.sinConexion()).toBe(true);
     const llave = pagar.mock.calls[0][1];
@@ -222,7 +222,7 @@ describe('PagoStore', () => {
     pagar.mockResolvedValue({ tipo: 'pendiente', pago: null });
     preparar();
     await hastaConfirmando();
-    await store.confirmar('1234');
+    await store.confirmar({ password: 'Clave#2026x', codigo: '123400' });
     expect(store.estado()).toBe('pendiente');
     expect(store.sinConexion()).toBe(false);
     const llave = pagar.mock.calls[0][1];
@@ -236,18 +236,18 @@ describe('PagoStore', () => {
     cuentasMias.mockResolvedValue({ tipo: 'cuentas', cuentas: [CUENTA, otra] });
     preparar();
     await hastaConfirmando();
-    pagar.mockResolvedValue({ tipo: 'pinIncorrecto', intentosRestantes: 2 });
-    await store.confirmar('1234');
+    pagar.mockResolvedValue({ tipo: 'autorizacionIncorrecta', intentosRestantes: 2 });
+    await store.confirmar({ password: 'Clave#2026x', codigo: '123400' });
     const llave1 = pagar.mock.calls[0][1];
     store.cancelarConfirmacion();
     store.seleccionarCuenta(CUENTA.numCuenta);
     store.pagar();
-    await store.confirmar('1234');
+    await store.confirmar({ password: 'Clave#2026x', codigo: '123400' });
     expect(pagar.mock.calls[1][1]).toBe(llave1);
     store.cancelarConfirmacion();
     store.seleccionarCuenta(otra.numCuenta);
     store.pagar();
-    await store.confirmar('1234');
+    await store.confirmar({ password: 'Clave#2026x', codigo: '123400' });
     expect(pagar.mock.calls[2][1]).not.toBe(llave1);
     expect(pagar.mock.calls[2][0].numCuenta).toBe(otra.numCuenta);
   });
@@ -259,7 +259,7 @@ describe('PagoStore', () => {
       .mockResolvedValueOnce({ tipo: 'pago', pago: pago({ folio: 'FOLIO9' }) });
     preparar();
     await hastaConfirmando();
-    await store.confirmar('1234');
+    await store.confirmar({ password: 'Clave#2026x', codigo: '123400' });
     expect(store.estado()).toBe('pendiente');
     expect(store.upc()).toBe('K3J9X0A7ZQ');
     await vi.advanceTimersByTimeAsync(10_001);
@@ -279,7 +279,7 @@ describe('PagoStore', () => {
     consultarEstado.mockResolvedValue({ tipo: 'pago', pago: pago({ estatus: 'RECHAZADA', motivo: 'RECHAZADO_PROVEEDOR' }) });
     preparar();
     await hastaConfirmando();
-    await store.confirmar('1234');
+    await store.confirmar({ password: 'Clave#2026x', codigo: '123400' });
     await vi.advanceTimersByTimeAsync(10_001);
     expect(store.estado()).toBe('rechazado');
   });
@@ -288,7 +288,7 @@ describe('PagoStore', () => {
     pagar.mockResolvedValue({ tipo: 'pendiente', pago: pago({ estatus: 'INDETERMINADA' }) });
     preparar({ intervalos: [1000, 2000] });
     await hastaConfirmando();
-    await store.confirmar('1234');
+    await store.confirmar({ password: 'Clave#2026x', codigo: '123400' });
     await vi.advanceTimersByTimeAsync(10_000);
     expect(consultarEstado).toHaveBeenCalledTimes(2);
     expect(store.estado()).toBe('pendiente');
@@ -299,7 +299,7 @@ describe('PagoStore', () => {
     pagar.mockResolvedValue({ tipo: 'pendiente', pago: pago({ estatus: 'INDETERMINADA' }) });
     preparar();
     await hastaConfirmando();
-    await store.confirmar('1234');
+    await store.confirmar({ password: 'Clave#2026x', codigo: '123400' });
     store.salir();
     await vi.advanceTimersByTimeAsync(60_000);
     expect(consultarEstado).not.toHaveBeenCalled();
@@ -312,7 +312,7 @@ describe('PagoStore', () => {
     consultarEstado.mockResolvedValue({ tipo: 'noEncontrado' });
     preparar();
     await hastaConfirmando();
-    await store.confirmar('1234');
+    await store.confirmar({ password: 'Clave#2026x', codigo: '123400' });
     const llave = pagar.mock.calls[0][1];
     await store.consultarAhora();
     await store.consultarAhora();
@@ -322,7 +322,7 @@ describe('PagoStore', () => {
     store.reintentarPago();
     expect(store.estado()).toBe('confirmando');
     pagar.mockResolvedValue({ tipo: 'exitoso', pago: pago() });
-    await store.confirmar('1234');
+    await store.confirmar({ password: 'Clave#2026x', codigo: '123400' });
     expect(pagar.mock.calls[1][1]).toBe(llave);
   });
 
@@ -331,7 +331,7 @@ describe('PagoStore', () => {
     consultarEstado.mockResolvedValue({ tipo: 'noAutenticado' });
     preparar();
     await hastaConfirmando();
-    await store.confirmar('1234');
+    await store.confirmar({ password: 'Clave#2026x', codigo: '123400' });
     await vi.advanceTimersByTimeAsync(60_000);
     expect(consultarEstado).toHaveBeenCalledTimes(1);
     expect(store.sondeando()).toBe(false);
@@ -344,7 +344,7 @@ describe('PagoStore', () => {
     const reiniciar = vi.spyOn(validacion, 'reiniciar');
     await store.iniciar({ producto: LUZ, referencia: { referencia: 'ABC', idValidacion: 'u1', verificacion: 'EN_LINEA', montoAPagar: 80 } });
     store.pagar();
-    await store.confirmar('1234');
+    await store.confirmar({ password: 'Clave#2026x', codigo: '123400' });
     expect(store.estado()).toBe('exitoso');
     expect(reiniciar).toHaveBeenCalled();
     expect(store.totalMostrado()).toBe(100);
@@ -353,13 +353,14 @@ describe('PagoStore', () => {
     escritura.mockRestore();
   });
 
-  it('solo se confirma desde confirmando y con PIN de 4 dígitos', async () => {
+  it('solo se confirma desde confirmando, con contraseña y código de 6 dígitos', async () => {
     preparar();
     await store.iniciar({ producto: TELEFONIA });
-    await store.confirmar('1234');
+    await store.confirmar({ password: 'Clave#2026x', codigo: '123400' });
     expect(pagar).not.toHaveBeenCalled();
     await hastaConfirmando();
-    await store.confirmar('12');
+    await store.confirmar({ password: 'Clave#2026x', codigo: '12' });
+    await store.confirmar({ password: '', codigo: '123456' });
     expect(pagar).not.toHaveBeenCalled();
   });
 });

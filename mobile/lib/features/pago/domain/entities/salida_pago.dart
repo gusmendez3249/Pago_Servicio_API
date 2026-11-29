@@ -23,13 +23,15 @@ final class PagoRechazado extends SalidaPago {
   final ComprobantePago? comprobante;
 }
 
-final class PagoPinIncorrecto extends SalidaPago {
-  const PagoPinIncorrecto({this.intentosRestantes});
+/// La contraseña o el código del autenticador no son válidos.
+final class PagoAutorizacionIncorrecta extends SalidaPago {
+  const PagoAutorizacionIncorrecta({this.intentosRestantes});
   final int? intentosRestantes;
 }
 
-final class PagoPinBloqueado extends SalidaPago {
-  const PagoPinBloqueado();
+/// Demasiados intentos fallidos: las autorizaciones se pausan 15 minutos.
+final class PagoAutorizacionBloqueada extends SalidaPago {
+  const PagoAutorizacionBloqueada();
 }
 
 final class PagoValidacionExpirada extends SalidaPago {
