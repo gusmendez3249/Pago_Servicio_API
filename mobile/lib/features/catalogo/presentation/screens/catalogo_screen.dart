@@ -50,38 +50,25 @@ class CatalogoScreen extends ConsumerWidget {
       cuerpo: MarcoBanda(
         cabeceraRetractil: true,
         marca: true,
-        // El saldo hace la franja más alta: sin esto se cortan las categorías
-        altoMaximo: 0.6,
+        cabeceraCompacta: true,
         cabecera: Builder(
-          // Colores de la franja (sobre negro), no los del contexto claro.
+          // Va dentro de la franja: sus widgets toman los colores sobre negro
           builder: (context) {
-            final colores = ColoresApp.de(context);
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Semantics(
-                  header: true,
-                  child: Text(
-                    nombre == null ? 'Hola' : 'Hola, $nombre',
-                    style: estiloTitular(
-                      tamano: Escala.s28,
-                      color: colores.texto,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: Esp.x4),
-                const SaldoInicio(),
-                const SizedBox(height: Esp.x2),
+                // Saludo, cuenta y saldo en una sola fila
+                SaldoInicio(saludo: nombre == null ? 'Hola' : 'Hola, $nombre'),
                 // Igual que la web: buscador y categorías solo con la lista lista.
                 if (listo) ...[
                   // Igual que la web: el buscador va a 12 bajo el saludo, sin
                   // subtítulo.
-                  const SizedBox(height: Esp.x3),
+                  const SizedBox(height: Esp.x4),
                   BuscadorCatalogo(
                     texto: estado.busqueda,
                     alCambiar: notificador.buscar,
                   ),
-                  const SizedBox(height: Esp.x6),
+                  const SizedBox(height: Esp.x3),
                   FiltrosCategoria(
                     categorias: estado.categorias,
                     total: estado.productos.length,

@@ -8,7 +8,10 @@ const int kTipoFrontComision = 2;
 const int kTipoFrontEnvioDinero = 40;
 
 /// `tipoFront` cuyo `precio` se muestra como comisión.
-const Set<int> kTiposFrontComision = {kTipoFrontComision, kTipoFrontEnvioDinero};
+const Set<int> kTiposFrontComision = {
+  kTipoFrontComision,
+  kTipoFrontEnvioDinero
+};
 
 /// Producto/servicio del catálogo. Cualquier campo puede venir nulo.
 class Producto {

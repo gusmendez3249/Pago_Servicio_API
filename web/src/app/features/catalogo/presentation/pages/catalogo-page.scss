@@ -1,19 +1,58 @@
 .catalogo {
+  &__resumen {
+    display: flex;
+    gap: var(--s-3);
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-bottom: var(--s-4);
+  }
+
+  &__saludo {
+    min-width: 0;
+
+    h1 {
+      font-size: 1.375rem;
+      line-height: 1.2;
+
+      @media (min-width: 64rem) {
+        font-size: var(--t-28);
+      }
+    }
+  }
+
   &__saldo {
-    margin: var(--s-4) 0 var(--s-5);
+    flex-shrink: 0;
+    text-align: right;
+  }
+
+  &__saldo-etiqueta {
+    display: block;
+    color: var(--texto-2);
+    font-size: var(--t-13);
+  }
+
+  &__saldo-monto {
+    display: block;
+    font-size: var(--t-28);
+
+    @media (min-width: 64rem) {
+      font-size: var(--t-40);
+    }
   }
 
   &__saldo-cuenta {
     display: block;
     margin-top: var(--s-1);
     color: var(--texto-2);
-    font-size: var(--t-14);
+    font-size: var(--t-13);
+    overflow-wrap: anywhere;
   }
 
   &__saldo-cargando {
     display: block;
-    width: 10rem;
-    height: 2.5rem;
+    width: 7.5rem;
+    height: 1.875rem;
+    margin-left: auto;
     background: var(--borde);
     border-radius: var(--r-control);
     opacity: 0.5;
@@ -67,5 +106,16 @@
     margin: 0 0 var(--s-2);
     color: var(--texto-2);
     font-size: var(--t-14);
+  }
+}
+
+/* Franja del inicio más compacta: márgenes de 16 en vez de 24 */
+:host .franja--compacta {
+  padding-top: calc(var(--alto-cabecera) + var(--s-4));
+  padding-bottom: var(--s-4);
+
+  @media (min-width: 64rem) {
+    padding-top: calc(var(--alto-cabecera) + var(--s-5));
+    padding-bottom: var(--s-5);
   }
 }
