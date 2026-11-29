@@ -71,7 +71,7 @@ describe('CatalogoPage (saldo en el inicio)', () => {
     const el = await pintar({ tipo: 'cuentas', cuentas: [{ numCuenta: '720269438052', numCuentaEnmascarada: '********8052', saldo: 1250.5 }] });
     expect(el.textContent).toContain('Saldo disponible');
     expect(el.querySelector('[data-prueba=saldo]')?.textContent).toContain('1,250.50');
-    expect(el.textContent).toContain('Cuenta ********8052');
+    expect(el.querySelector('[data-prueba=numero-cuenta]')?.textContent).toBe('********8052');
     expect(el.textContent).not.toContain('720269438052');
   });
 
