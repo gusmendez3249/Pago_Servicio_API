@@ -27,6 +27,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.*;
 
 /** Almacenamiento del catálogo (una sola llave en Redis + PostgreSQL), su sincronización y la consulta de estado. */
@@ -114,6 +115,15 @@ class ProductosAlmacenamientoYSincronizacionTest {
         verify(storageService).reemplazarEnPostgres(List.of(producto));
         verify(storageService).reemplazarEnRedis(List.of(producto));
         verify(catalogoCache).invalidar();
+    }
+
+    @Test
+    void sincronizacionConCeroProductosConservaElCatalogo() {
+        when(productosService.obtenerProductos()).thenReturn(List.of());
+
+        new ProductosSyncServiceImpl(productosService, storageService, catalogoCache).sincronizarProductos();
+
+        verifyNoInteractions(storageService, catalogoCache);
     }
 
     @Test
