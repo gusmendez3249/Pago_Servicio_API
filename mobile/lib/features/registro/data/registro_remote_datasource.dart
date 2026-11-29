@@ -42,6 +42,10 @@ class RangoIngreso {
   final String etiqueta;
 }
 
+/// Los catálogos se piden al abrir el registro, que puede ser justo cuando el
+/// servidor (plan gratuito de Render) despierta: tarda hasta un minuto.
+const Duration esperaCatalogo = Duration(seconds: 70);
+
 class RegistroRemoteDatasource {
   RegistroRemoteDatasource(this._api);
 
@@ -51,6 +55,7 @@ class RegistroRemoteDatasource {
     return _api.get<List<String>>(
       '/api/v1/cat/nacionalidades',
       autenticada: false,
+      receiveTimeout: esperaCatalogo,
       parser: (data) => [
         if (data is List)
           for (final n in data)
@@ -63,6 +68,7 @@ class RegistroRemoteDatasource {
     return _api.get<List<String>>(
       '/api/v1/cat/ocupaciones',
       autenticada: false,
+      receiveTimeout: esperaCatalogo,
       parser: (data) => [
         if (data is List)
           for (final o in data)
@@ -75,6 +81,7 @@ class RegistroRemoteDatasource {
     return _api.get<List<RangoIngreso>>(
       '/api/v1/cat/rangos-ingreso',
       autenticada: false,
+      receiveTimeout: esperaCatalogo,
       parser: (data) => [
         if (data is List)
           for (final r in data)
