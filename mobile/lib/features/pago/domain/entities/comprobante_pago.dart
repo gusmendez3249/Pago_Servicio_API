@@ -29,8 +29,8 @@ enum MotivoPago {
   montoNoPermitido,
   productoNoPagable,
   idempotencyKeyInvalida,
-  pinIncorrecto,
-  sinPin,
+  autorizacionIncorrecta,
+  sinAutenticador,
   cuentaInactiva,
   noTitular,
   clienteInactivo,
@@ -38,7 +38,7 @@ enum MotivoPago {
   productoNoEncontrado,
   llaveEnUso,
   llaveOtrosDatos,
-  pinBloqueado,
+  autorizacionBloqueada,
   validacionRequerida,
   referenciaInvalida,
   servicioNoDisponible,
@@ -58,10 +58,10 @@ enum MotivoPago {
         return MotivoPago.productoNoPagable;
       case 'IDEMPOTENCY_KEY_INVALIDA':
         return MotivoPago.idempotencyKeyInvalida;
-      case 'PIN_INCORRECTO':
-        return MotivoPago.pinIncorrecto;
-      case 'SIN_PIN':
-        return MotivoPago.sinPin;
+      case 'AUTORIZACION_INCORRECTA':
+        return MotivoPago.autorizacionIncorrecta;
+      case 'SIN_AUTENTICADOR':
+        return MotivoPago.sinAutenticador;
       case 'CUENTA_INACTIVA':
         return MotivoPago.cuentaInactiva;
       case 'NO_TITULAR':
@@ -76,8 +76,8 @@ enum MotivoPago {
         return MotivoPago.llaveEnUso;
       case 'LLAVE_OTROS_DATOS':
         return MotivoPago.llaveOtrosDatos;
-      case 'PIN_BLOQUEADO':
-        return MotivoPago.pinBloqueado;
+      case 'AUTORIZACION_BLOQUEADA':
+        return MotivoPago.autorizacionBloqueada;
       case 'VALIDACION_REQUERIDA':
         return MotivoPago.validacionRequerida;
       case 'REFERENCIA_INVALIDA':
@@ -124,6 +124,10 @@ class ComprobantePago {
     this.idServicio,
     this.idProducto,
     this.logoUrl,
+    this.fechaEnvio,
+    this.numeroAutorizacion,
+    this.mensajeProveedor,
+    this.leyendaProducto,
   });
 
   final EstatusPago estatus;
@@ -152,6 +156,14 @@ class ComprobantePago {
   final int? idServicio;
   final int? idProducto;
   final String? logoUrl;
+
+  /// Comprobante de un rechazo: fecha que se envió en el pago, número de
+  /// autorización de Gesto Pago (p. ej. -1), su mensaje para el ticket
+  /// ("Origen no válido") y a dónde reclamar según el producto.
+  final String? fechaEnvio;
+  final String? numeroAutorizacion;
+  final String? mensajeProveedor;
+  final String? leyendaProducto;
 
   bool get tieneFolio => (folio ?? '').trim().isNotEmpty;
 }

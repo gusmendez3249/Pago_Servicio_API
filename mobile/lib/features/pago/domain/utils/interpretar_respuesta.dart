@@ -43,7 +43,7 @@ SalidaPago _interpretarFallo(LlamadaFallo f) {
         : const PagoErrorGenerico();
   }
   if (status == 401) return const PagoSesionInvalida();
-  if (status == 423) return const PagoPinBloqueado();
+  if (status == 423) return const PagoAutorizacionBloqueada();
   if (status == 428) return const PagoValidacionExpirada();
   if (status == 422) {
     return PagoRechazado(
@@ -59,8 +59,8 @@ SalidaPago _interpretarFallo(LlamadaFallo f) {
     }
     return const PagoPendiente();
   }
-  if (status == 403 && f.motivo == MotivoPago.pinIncorrecto) {
-    return PagoPinIncorrecto(intentosRestantes: f.intentosRestantes);
+  if (status == 403 && f.motivo == MotivoPago.autorizacionIncorrecta) {
+    return PagoAutorizacionIncorrecta(intentosRestantes: f.intentosRestantes);
   }
   if (status == 400 && f.motivo == MotivoPago.saldoInsuficienteCuenta) {
     return const PagoSaldoInsuficiente();

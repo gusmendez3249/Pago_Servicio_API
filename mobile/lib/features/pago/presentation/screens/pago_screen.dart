@@ -22,12 +22,13 @@ import '../providers/pago_providers.dart';
 import '../providers/pago_state.dart';
 import '../textos_pago.dart';
 import '../widgets/captura_datos.dart';
-import '../widgets/dialogo_pin.dart';
+import '../widgets/dialogo_autorizacion.dart';
 import '../widgets/resultado_vista.dart';
 import '../widgets/resumen_pago.dart';
 import 'comprobante_screen.dart';
 
-/// Flujo de pago: captura, resumen, confirmación con PIN y resultado.
+/// Flujo de pago: captura, resumen, confirmación (contraseña + autenticador)
+/// y resultado.
 class PagoScreen extends ConsumerStatefulWidget {
   const PagoScreen({
     super.key,
@@ -112,29 +113,29 @@ class _PagoScreenState extends ConsumerState<PagoScreen> {
     if (actual.fase == FasePago.confirmando &&
         anterior?.fase != FasePago.confirmando) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _abrirDialogoPin(clave);
+        if (mounted) _abrirConfirmacion(clave);
       });
     }
   }
 
-  Future<void> _abrirDialogoPin(ClavePago clave) async {
+  Future<void> _abrirConfirmacion(ClavePago clave) async {
     final estado = ref.read(pagoProvider(clave));
     if (_dialogoAbierto || estado.fase != FasePago.confirmando) return;
     _dialogoAbierto = true;
-    final pin = await mostrarDialogoPin(
+    final autorizacion = await mostrarDialogoAutorizacion(
       context,
       total: estado.total ?? 0,
-      aviso: estado.avisoPin
-          ? TextosPago.pinIncorrecto(estado.intentosRestantes)
+      aviso: estado.avisoAutorizacion
+          ? TextosPago.autorizacionIncorrecta(estado.intentosRestantes)
           : null,
     );
     _dialogoAbierto = false;
     if (!mounted) return;
     final notifier = ref.read(pagoProvider(clave).notifier);
-    if (pin == null) {
+    if (autorizacion == null) {
       notifier.cancelarConfirmacion();
     } else {
-      await notifier.confirmar(pin);
+      await notifier.confirmar(autorizacion);
     }
   }
 
@@ -384,6 +385,12 @@ class _PagoScreenState extends ConsumerState<PagoScreen> {
       mensajes: [texto, TextosPago.sinCargo],
       acciones: [
         accion,
+        if (e.comprobante != null)
+          AccionResultado(
+            TextosPago.verComprobante,
+            () => _verComprobante(context, e.comprobante!, e),
+            principal: false,
+          ),
         AccionResultado(
           TextosPago.verMisPagos,
           () => context.go(Rutas.historial),
@@ -439,11 +446,11 @@ class _PagoScreenState extends ConsumerState<PagoScreen> {
 
   Widget _error(BuildContext context, ClavePago clave, PagoState e) {
     switch (e.error ?? ErrorPago.generico) {
-      case ErrorPago.pinBloqueado:
+      case ErrorPago.autorizacionBloqueada:
         return ResultadoVista(
           tipo: TipoEstado.error,
-          titulo: TextosPago.pinBloqueadoTitulo,
-          mensajes: const [TextosPago.pinBloqueadoMensaje],
+          titulo: TextosPago.autorizacionBloqueadaTitulo,
+          mensajes: const [TextosPago.autorizacionBloqueadaMensaje],
           acciones: [
             AccionResultado(
                 TextosPago.irInicio, () => context.go(Rutas.inicio)),

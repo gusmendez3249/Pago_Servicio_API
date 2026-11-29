@@ -11,7 +11,7 @@ import '../textos_pago.dart';
 
 /// Resumen previo a la confirmación, igual que la web: "Revisa y confirma"
 /// con el importe a pagar en la franja; tarjeta "Detalle del pago" con la
-/// cuenta de cargo; "Pagar $X", una acción secundaria y la nota del PIN.
+/// cuenta de cargo; "Pagar $X", una acción secundaria y la nota de la autorización.
 /// Muestra solo la cuenta enmascarada.
 class ResumenPagoVista extends StatelessWidget {
   const ResumenPagoVista({
@@ -75,7 +75,7 @@ class ResumenPagoVista extends StatelessWidget {
           ),
           if (saldoSuficiente) ...[
             const SizedBox(height: Esp.x2),
-            Text(TextosPago.notaPin, style: tema.textTheme.bodySmall),
+            Text(TextosPago.notaAutorizacion, style: tema.textTheme.bodySmall),
           ],
         ],
       ),

@@ -16,14 +16,19 @@ enum FasePago {
 }
 
 /// Causa de la fase `error`.
-enum ErrorPago { sinCuenta, pinBloqueado, validacionExpirada, generico }
+enum ErrorPago {
+  sinCuenta,
+  autorizacionBloqueada,
+  validacionExpirada,
+  generico
+}
 
 /// Qué se captura en `capturandoDatos`.
 enum CapturaPago { telefono, importe }
 
 const Object _sin = Object();
 
-/// Estado del flujo de pago. Vive solo en memoria. NUNCA contiene el PIN.
+/// Estado del flujo de pago. Vive solo en memoria. NUNCA contiene la contraseña ni el código.
 ///
 /// Los datos sensibles ([cuentas] con el número completo, [telefono],
 /// [referencia], [idValidacion], [importe], [llave]) se vacían al terminar.
@@ -42,7 +47,7 @@ class PagoState {
     this.total,
     this.llave,
     this.enVuelo = false,
-    this.avisoPin = false,
+    this.avisoAutorizacion = false,
     this.intentosRestantes,
     this.error,
     this.comprobante,
@@ -72,8 +77,8 @@ class PagoState {
   final String? llave;
   final bool enVuelo;
 
-  /// En `confirmando`: el intento anterior fue con un PIN incorrecto.
-  final bool avisoPin;
+  /// En `confirmando`: el intento anterior fue con contraseña o código incorrectos.
+  final bool avisoAutorizacion;
   final int? intentosRestantes;
   final ErrorPago? error;
   final ComprobantePago? comprobante;
@@ -125,7 +130,7 @@ class PagoState {
     Object? total = _sin,
     Object? llave = _sin,
     bool? enVuelo,
-    bool? avisoPin,
+    bool? avisoAutorizacion,
     Object? intentosRestantes = _sin,
     Object? error = _sin,
     Object? comprobante = _sin,
@@ -155,7 +160,7 @@ class PagoState {
       total: identical(total, _sin) ? this.total : total as double?,
       llave: identical(llave, _sin) ? this.llave : llave as String?,
       enVuelo: enVuelo ?? this.enVuelo,
-      avisoPin: avisoPin ?? this.avisoPin,
+      avisoAutorizacion: avisoAutorizacion ?? this.avisoAutorizacion,
       intentosRestantes: identical(intentosRestantes, _sin)
           ? this.intentosRestantes
           : intentosRestantes as int?,

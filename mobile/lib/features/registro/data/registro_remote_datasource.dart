@@ -21,6 +21,27 @@ class CuentaCreada {
 }
 
 /// Registro público de clientes (bandera 1) y catálogo de nacionalidades.
+/// Estado, municipio y colonias de un código postal (catálogo SEPOMEX).
+class CodigoPostal {
+  const CodigoPostal({
+    required this.estado,
+    required this.municipio,
+    required this.colonias,
+  });
+
+  final String estado;
+  final String municipio;
+  final List<String> colonias;
+}
+
+/// Rango de ingreso mensual del catálogo.
+class RangoIngreso {
+  const RangoIngreso({required this.codigo, required this.etiqueta});
+
+  final String codigo;
+  final String etiqueta;
+}
+
 class RegistroRemoteDatasource {
   RegistroRemoteDatasource(this._api);
 
@@ -35,6 +56,55 @@ class RegistroRemoteDatasource {
           for (final n in data)
             if (n is Map && aString(n['nombre']) != null) aString(n['nombre'])!,
       ],
+    );
+  }
+
+  Future<Result<List<String>>> ocupaciones() {
+    return _api.get<List<String>>(
+      '/api/v1/cat/ocupaciones',
+      autenticada: false,
+      parser: (data) => [
+        if (data is List)
+          for (final o in data)
+            if (o is String && o.isNotEmpty) o,
+      ],
+    );
+  }
+
+  Future<Result<List<RangoIngreso>>> rangosIngreso() {
+    return _api.get<List<RangoIngreso>>(
+      '/api/v1/cat/rangos-ingreso',
+      autenticada: false,
+      parser: (data) => [
+        if (data is List)
+          for (final r in data)
+            if (r is Map &&
+                aString(r['codigo']) != null &&
+                aString(r['etiqueta']) != null)
+              RangoIngreso(
+                  codigo: aString(r['codigo'])!,
+                  etiqueta: aString(r['etiqueta'])!),
+      ],
+    );
+  }
+
+  Future<Result<CodigoPostal>> codigoPostal(String cp) {
+    return _api.get<CodigoPostal>(
+      '/api/v1/cp/$cp',
+      autenticada: false,
+      parser: (data) {
+        final m = data is Map ? data : const {};
+        final colonias = m['colonias'];
+        return CodigoPostal(
+          estado: aString(m['estado']) ?? '',
+          municipio: aString(m['municipio']) ?? '',
+          colonias: [
+            if (colonias is List)
+              for (final c in colonias)
+                if (c is String && c.isNotEmpty) c,
+          ],
+        );
+      },
     );
   }
 

@@ -1,61 +1,89 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/config/app_theme.dart';
+import '../../../../shared/entrada/entrada.dart';
 import '../../../catalogo/domain/utils/formato_catalogo.dart';
+import '../../domain/entities/solicitud_pago.dart';
 import '../../domain/utils/reglas_pago.dart';
 import '../textos_pago.dart';
-import '../../../../shared/entrada/entrada.dart';
 
-/// Muestra la hoja inferior de confirmación con el PIN. Devuelve el PIN de 4
-/// dígitos, o null si se cancela. El PIN solo existe en el campo y en este
-/// valor de retorno: no se guarda en ningún estado.
-Future<String?> mostrarDialogoPin(
+/// Hoja inferior de confirmación: contraseña + código de 6 dígitos de la app
+/// autenticadora. Devuelve la [Autorizacion], o null si se cancela. Ambos datos
+/// solo existen en los campos y en este valor de retorno.
+Future<Autorizacion?> mostrarDialogoAutorizacion(
   BuildContext context, {
   required double total,
   String? aviso,
 }) {
-  return showModalBottomSheet<String>(
+  return showModalBottomSheet<Autorizacion>(
     context: context,
     isDismissible: false,
     enableDrag: false,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (_) => DialogoPin(total: total, aviso: aviso),
+    builder: (_) => DialogoAutorizacion(total: total, aviso: aviso),
   );
 }
 
-class DialogoPin extends StatefulWidget {
-  const DialogoPin({super.key, required this.total, this.aviso});
+class DialogoAutorizacion extends StatefulWidget {
+  const DialogoAutorizacion({super.key, required this.total, this.aviso});
 
   final double total;
   final String? aviso;
 
   @override
-  State<DialogoPin> createState() => _DialogoPinState();
+  State<DialogoAutorizacion> createState() => _DialogoAutorizacionState();
 }
 
-class _DialogoPinState extends State<DialogoPin> {
-  final TextEditingController _controlador = TextEditingController();
+class _DialogoAutorizacionState extends State<DialogoAutorizacion> {
+  final TextEditingController _password = TextEditingController();
+  final TextEditingController _codigo = TextEditingController();
+  bool _passwordTocada = false;
+  bool _codigoTocado = false;
+  bool _verPassword = false;
 
   @override
   void dispose() {
-    _controlador.clear();
-    _controlador.dispose();
+    _password.clear();
+    _codigo.clear();
+    _password.dispose();
+    _codigo.dispose();
     super.dispose();
   }
 
-  bool get _completo => pinValido(_controlador.text);
+  bool get _completo =>
+      passwordAutorizacionValida(_password.text) &&
+      codigoAutenticadorValido(_codigo.text);
+
+  /// Errores en vivo: aparecen mientras se escribe, nunca antes de empezar.
+  String? get _errorPassword => _passwordTocada && _password.text.isEmpty
+      ? TextosPago.escribePassword
+      : null;
+
+  String? get _errorCodigo {
+    if (!_codigoTocado || _codigo.text.isEmpty) return null;
+    return codigoAutenticadorValido(_codigo.text)
+        ? null
+        : TextosPago.codigoSeisDigitos;
+  }
 
   void _confirmar() {
+    setState(() {
+      _passwordTocada = true;
+      _codigoTocado = true;
+    });
     if (!_completo) return;
-    final pin = _controlador.text;
-    // El controlador se limpia en cada intento.
-    _controlador.clear();
-    Navigator.of(context).pop(pin);
+    final autorizacion =
+        Autorizacion(password: _password.text, codigo: _codigo.text);
+    // Los campos se limpian en cada intento.
+    _password.clear();
+    _codigo.clear();
+    Navigator.of(context).pop(autorizacion);
   }
 
   void _cancelar() {
-    _controlador.clear();
+    _password.clear();
+    _codigo.clear();
     Navigator.of(context).pop();
   }
 
@@ -105,12 +133,40 @@ class _DialogoPinState extends State<DialogoPin> {
               ),
               const SizedBox(height: Esp.x6),
               TextField(
-                controller: _controlador,
+                key: const ValueKey('pago-password'),
+                controller: _password,
                 autofocus: true,
-                obscureText: true,
+                obscureText: !_verPassword,
+                autocorrect: false,
+                enableSuggestions: false,
+                autofillHints: const [AutofillHints.password],
+                inputFormatters: Entrada.password.formatos(),
+                textInputAction: TextInputAction.next,
+                onChanged: (_) => setState(() => _passwordTocada = true),
+                decoration: InputDecoration(
+                  labelText: TextosPago.passwordEtiqueta,
+                  errorText: _errorPassword,
+                  suffixIcon: IconButton(
+                    tooltip: _verPassword
+                        ? 'Ocultar contraseña'
+                        : 'Mostrar contraseña',
+                    icon: Icon(
+                      _verPassword
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                    ),
+                    onPressed: () =>
+                        setState(() => _verPassword = !_verPassword),
+                  ),
+                ),
+              ),
+              const SizedBox(height: Esp.x4),
+              TextField(
+                key: const ValueKey('pago-codigo'),
+                controller: _codigo,
                 keyboardType: TextInputType.number,
-                maxLength: 4,
-                inputFormatters: Entrada.digitos.formatos(maximo: 4),
+                autofillHints: const [AutofillHints.oneTimeCode],
+                inputFormatters: Entrada.digitos.formatos(maximo: 6),
                 autocorrect: false,
                 enableSuggestions: false,
                 textAlign: TextAlign.center,
@@ -119,15 +175,14 @@ class _DialogoPinState extends State<DialogoPin> {
                   peso: FontWeight.w600,
                   color: tema.colorScheme.onSurface,
                   cifras: true,
-                  espaciado: 12,
+                  espaciado: 8,
                 ),
-                onChanged: (_) => setState(() {}),
+                onChanged: (_) => setState(() => _codigoTocado = true),
                 onSubmitted: (_) => _confirmar(),
                 decoration: InputDecoration(
-                  labelText: TextosPago.ingresaPin,
-                  counterText: '',
-                  // Igual que la web: el aviso del PIN va junto al campo.
-                  errorText: aviso,
+                  labelText: TextosPago.codigoEtiqueta,
+                  // Igual que la web: el aviso de autorización va junto al código.
+                  errorText: aviso ?? _errorCodigo,
                   errorMaxLines: 3,
                 ),
               ),

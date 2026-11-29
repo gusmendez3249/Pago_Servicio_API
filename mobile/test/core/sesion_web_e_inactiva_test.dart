@@ -105,7 +105,7 @@ void main() {
     test('otros 403 no cierran la sesión', () async {
       final r = await _llamar(403, {
         'codigo': 403,
-        'data': {'motivo': 'PIN_INCORRECTO'},
+        'data': {'motivo': 'AUTORIZACION_INCORRECTA'},
       });
       expect(r.inactiva, 0);
     });
