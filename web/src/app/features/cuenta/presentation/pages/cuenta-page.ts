@@ -4,6 +4,7 @@ import { SessionStore } from '../../../../core/session/session-store';
 import { Cabecera } from '../../../../shared/ui/cabecera/cabecera';
 import { DialogoConfirmacion } from '../../../../shared/ui/dialogo-confirmacion/dialogo-confirmacion';
 import { Icono } from '../../../../shared/ui/icono/icono';
+import { NumeroCuenta } from '../../../../shared/ui/numero-cuenta/numero-cuenta';
 import { AuthStore } from '../../../auth/presentation/store/auth.store';
 import { formatoMoneda } from '../../../catalogo/domain/models/producto-reglas';
 import { CuentaCliente } from '../../../pago/domain/models/pago';
@@ -17,7 +18,7 @@ type EstadoCuentas = 'cargando' | 'listo' | 'error';
  */
 @Component({
   selector: 'app-cuenta-page',
-  imports: [Cabecera, DialogoConfirmacion, Icono],
+  imports: [Cabecera, DialogoConfirmacion, Icono, NumeroCuenta],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: `
     .cuenta__seccion + .cuenta__seccion {
@@ -66,7 +67,7 @@ type EstadoCuentas = 'cargando' | 'listo' | 'error';
                     @for (c of cuentas(); track c.numCuentaEnmascarada) {
                       <li class="renglon">
                         <span class="renglon__texto">
-                          <span class="renglon__titulo">Cuenta {{ c.numCuentaEnmascarada }}</span>
+                          <span class="renglon__titulo"><app-numero-cuenta prefijo="Cuenta" [numero]="c.numCuenta" [enmascarado]="c.numCuentaEnmascarada" /></span>
                           <span class="renglon__sub">Saldo disponible</span>
                         </span>
                         <span class="renglon__monto">{{ moneda(c.saldo) }}</span>

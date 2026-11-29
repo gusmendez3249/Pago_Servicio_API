@@ -32,7 +32,8 @@ describe('CuentaPage', () => {
       cuentas: [{ numCuenta: '695429041188', numCuentaEnmascarada: '****1188', saldo: 1250.5 }],
     }));
     expect(el.textContent).toContain('Ana López');
-    expect(el.textContent).toContain('Cuenta ****1188');
+    expect(el.querySelector('[data-prueba=numero-cuenta]')?.textContent).toBe('****1188');
+    expect(el.querySelector('button[aria-label="Mostrar número de cuenta completo"]')).not.toBeNull();
     expect(el.textContent).toContain('$1,250.50');
     expect(el.textContent).not.toContain('695429041188');
   });

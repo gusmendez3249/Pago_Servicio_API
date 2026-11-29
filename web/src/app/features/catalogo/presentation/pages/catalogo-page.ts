@@ -9,11 +9,12 @@ import { ServicioCard } from '../components/servicio-card';
 import { CatalogoStore } from '../store/catalogo.store';
 import { claveProducto, formatoMoneda } from '../../domain/models/producto-reglas';
 import { CuentaCliente } from '../../../pago/domain/models/pago';
+import { NumeroCuenta } from '../../../../shared/ui/numero-cuenta/numero-cuenta';
 import { ObtenerCuentasUseCase } from '../../../pago/domain/use-cases/pago.use-cases';
 
 @Component({
   selector: 'app-catalogo-page',
-  imports: [Banner, Cabecera, CatalogoFiltros, Icono, RouterLink, ServicioCard],
+  imports: [Banner, Cabecera, CatalogoFiltros, Icono, NumeroCuenta, RouterLink, ServicioCard],
   templateUrl: './catalogo-page.html',
   styleUrl: './catalogo-page.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,6 +34,12 @@ export class CatalogoPage {
 
   private readonly obtenerCuentas = inject(ObtenerCuentasUseCase);
   private readonly cuentas = signal<CuentaCliente[] | 'cargando' | 'error'>('cargando');
+
+  /** La cuenta, si tiene solo una: se muestra con el botón para ver el número completo. */
+  protected readonly cuentaUnica = computed(() => {
+    const c = this.cuentas();
+    return Array.isArray(c) && c.length === 1 ? c[0] : null;
+  });
 
   /** Saldo con el que cuenta: el de su cuenta o la suma si tiene varias. */
   protected readonly saldo = computed<{ estado: 'cargando' | 'error' | 'listo'; total: string; detalle: string }>(() => {

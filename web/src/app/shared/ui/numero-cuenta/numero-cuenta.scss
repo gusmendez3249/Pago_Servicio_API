@@ -1,0 +1,44 @@
+:host {
+  display: inline-block;
+}
+
+.numero-cuenta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.numero-cuenta__valor {
+  font-weight: inherit;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+/* Botón de icono sin caja: hereda el color del texto (blanco en la franja, negro en la hoja) */
+.numero-cuenta__boton {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-left: var(--s-1);
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: var(--r-control);
+  cursor: pointer;
+
+  app-icono {
+    width: 20px;
+    height: 20px;
+  }
+
+  &:hover {
+    background: var(--hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 1px;
+  }
+}
