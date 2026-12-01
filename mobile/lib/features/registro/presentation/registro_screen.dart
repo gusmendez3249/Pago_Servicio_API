@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -114,8 +116,10 @@ class _RegistroScreenState extends ConsumerState<RegistroScreen> {
   bool _catalogosFallaron = false;
 
   /// Escribir la CURP o el RFC completos (casos especiales).
-  bool _curpManual = false;
-  bool _rfcManual = false;
+  /// Aviso en vivo de correo ya registrado.
+  Timer? _esperaCorreo;
+  bool _revisandoCorreo = false;
+  String? _correoOcupado;
   List<String> _nacionalidades = const ['MEXICANA'];
 
   int _paso = 0;
@@ -140,6 +144,33 @@ class _RegistroScreenState extends ConsumerState<RegistroScreen> {
     Future.microtask(_cargarNacionalidades);
     Future.microtask(_cargarCatalogos);
     _c['codigoPostal']!.addListener(_alCambiarCp);
+    _c['correo']!.addListener(_alCambiarCorreo);
+  }
+
+  /// Medio segundo después de dejar de escribir un correo válido, pregunta si
+  /// ya tiene cuenta. Si la consulta falla no se bloquea: el servidor lo
+  /// vuelve a revisar al crear la cuenta.
+  void _alCambiarCorreo() {
+    final correo = _t('correo').toLowerCase();
+    _esperaCorreo?.cancel();
+    if (_correoOcupado != null && _correoOcupado != correo) {
+      setState(() => _correoOcupado = null);
+    }
+    if (correo.length > 100 || !patronCorreo.hasMatch(correo)) {
+      if (_revisandoCorreo) setState(() => _revisandoCorreo = false);
+      return;
+    }
+    _esperaCorreo = Timer(const Duration(milliseconds: 500), () async {
+      setState(() => _revisandoCorreo = true);
+      final r = await ref.read(registroDatasourceProvider).correoDisponible(correo);
+      if (!mounted || _t('correo').toLowerCase() != correo) return;
+      setState(() {
+        _revisandoCorreo = false;
+        _correoOcupado =
+            r is Ok<bool> && r.data == false ? correo : null;
+      });
+      if (_correoOcupado != null) _formKeys[1].currentState?.validate();
+    });
   }
 
   /// Con 5 dígitos consulta el catálogo; con menos, limpia lo que dependía del
@@ -241,6 +272,7 @@ class _RegistroScreenState extends ConsumerState<RegistroScreen> {
 
   @override
   void dispose() {
+    _esperaCorreo?.cancel();
     for (final c in _c.values) {
       c.dispose();
     }
@@ -271,15 +303,12 @@ class _RegistroScreenState extends ConsumerState<RegistroScreen> {
         entidad: _entidad,
       );
 
-  /// Con sexo «Otro» la CURP no se puede calcular: se escribe completa.
-  bool get _curpModoManual => _curpManual || _sexo == 'OTRO';
-
-  String _curpFinal() => _curpModoManual
-      ? _t('curp').toUpperCase()
-      : curpCompleta(_datosIdentidad, _t('homoclaveCurp')) ?? '';
+  /// La CURP y el RFC siempre son los calculados: no se escriben a mano y
+  /// cambian al corregir cualquier dato.
+  String _curpFinal() =>
+      curpCompleta(_datosIdentidad, _t('homoclaveCurp')) ?? '';
 
   String _rfcFinal() {
-    if (_rfcManual) return _t('rfc').toUpperCase();
     final prefijo = prefijoRfc(_datosIdentidad);
     final h = _t('homoclaveRfc').toUpperCase();
     return prefijo != null && homoclaveRfcValida(h) ? '$prefijo$h' : '';
@@ -524,35 +553,13 @@ class _RegistroScreenState extends ConsumerState<RegistroScreen> {
     return anios > 120 ? 'Revisa el año de nacimiento.' : null;
   }
 
-  String? _validarCurp(String? v) {
-    final t = (v ?? '').trim().toUpperCase();
-    if (t.isEmpty) return 'Escribe tu CURP.';
-    return switch (errorCurp(t, _nacimiento, _sexo)) {
-      ErrorCurp.formato =>
-        'La CURP tiene 18 caracteres. Revísala en tu acta o credencial.',
-      ErrorCurp.digito => 'La CURP no es válida. Revisa el último carácter.',
-      ErrorCurp.fecha => 'La CURP no coincide con tu fecha de nacimiento.',
-      ErrorCurp.sexo => 'La CURP no coincide con el sexo que elegiste.',
-      null => null,
-    };
-  }
-
-  String? _validarRfc(String? v) {
-    final t = (v ?? '').trim().toUpperCase();
-    if (t.isEmpty) return 'Escribe tu RFC.';
-    return switch (errorRfc(t, _curpFinal())) {
-      ErrorRfc.formato => 'El RFC tiene 13 caracteres, con homoclave.',
-      ErrorRfc.generico => 'Usa tu RFC personal, no el genérico.',
-      ErrorRfc.curp => 'El RFC no corresponde a tu CURP.',
-      null => null,
-    };
-  }
-
   // ------------------------------------------------------------ navegación
 
   void _continuar() {
     FocusScope.of(context).unfocus();
     if (!(_formKeys[_paso].currentState?.validate() ?? false)) return;
+    // Mientras se revisa el correo no se avanza
+    if (_paso == 1 && _revisandoCorreo) return;
     if (_paso < 3) {
       setState(() {
         _paso++;
@@ -615,10 +622,10 @@ class _RegistroScreenState extends ConsumerState<RegistroScreen> {
               if (_campoDe[c.campo] != null)
                 _campoDe[c.campo]!: 'Revisa este dato.',
           };
-          if (rechazos.containsKey('curp') && !_curpModoManual) {
+          if (rechazos.containsKey('curp')) {
             rechazos['homoclaveCurp'] = rechazos['curp']!;
           }
-          if (rechazos.containsKey('rfc') && !_rfcManual) {
+          if (rechazos.containsKey('rfc')) {
             rechazos['homoclaveRfc'] = rechazos['rfc']!;
           }
           final paso =
@@ -901,8 +908,9 @@ class _RegistroScreenState extends ConsumerState<RegistroScreen> {
     String etiqueta,
     String? valor,
     Map<String, String> opciones,
-    ValueChanged<String?> alCambiar,
-  ) {
+    ValueChanged<String?> alCambiar, {
+    bool bloqueado = false,
+  }) {
     return DropdownButtonFormField<String>(
       key: ValueKey('registro-$k'),
       initialValue: valor,
@@ -914,7 +922,7 @@ class _RegistroScreenState extends ConsumerState<RegistroScreen> {
       ],
       validator: (v) => v == null ? 'Elige una opción.' : null,
       forceErrorText: _rechazo(k),
-      onChanged: _enviando
+      onChanged: _enviando || bloqueado
           ? null
           : (v) {
               alCambiar(v);
@@ -957,12 +965,11 @@ class _RegistroScreenState extends ConsumerState<RegistroScreen> {
         ),
         _lista(
           'sexo',
-          'Sexo',
+          'Sexo (como en tu acta de nacimiento)',
           _sexo,
           const {
             'FEMENINO': 'Femenino',
             'MASCULINO': 'Masculino',
-            'OTRO': 'Otro'
           },
           (v) => setState(() => _sexo = v),
         ),
@@ -984,37 +991,34 @@ class _RegistroScreenState extends ConsumerState<RegistroScreen> {
           'Nacionalidad',
           _nacionalidad,
           {for (final n in _nacionalidades) n: n},
-          (v) => setState(() => _nacionalidad = v ?? 'MEXICANA'),
+          (v) => setState(() {
+            final antes = _nacionalidad;
+            _nacionalidad = v ?? 'MEXICANA';
+            // Extranjero: nació en el extranjero (NE). Al volver a mexicana se
+            // elige el estado de nuevo.
+            if (_nacionalidad != 'MEXICANA') {
+              _entidad = 'NE';
+            } else if (antes != 'MEXICANA') {
+              _entidad = null;
+            }
+          }),
         ),
-        _lista(
-          'estadoNacimiento',
-          'Estado de nacimiento',
-          _entidad,
-          {for (final e in entidadesNacimiento) e.clave: e.nombre},
-          (v) => setState(() => _entidad = v),
+        // La llave cambia con la nacionalidad para que la lista se reinicie
+        KeyedSubtree(
+          key: ValueKey('estado-${_nacionalidad == 'MEXICANA'}'),
+          child: _lista(
+            'estadoNacimiento',
+            'Estado de nacimiento',
+            _entidad,
+            {
+              for (final e in entidadesNacimiento)
+                if (_nacionalidad == 'MEXICANA' || e.clave == 'NE')
+                  e.clave: e.nombre,
+            },
+            (v) => setState(() => _entidad = v),
+            bloqueado: _nacionalidad != 'MEXICANA',
+          ),
         ),
-        if (_curpModoManual) ...[
-          _campo('curp', 'CURP',
-              entrada: Entrada.curp,
-              validador: _validarCurp,
-              mayusculas: true,
-              maximo: 18,
-              ayuda: _sexo == 'OTRO'
-                  ? 'Con sexo «Otro» escribe tu CURP completa, tal como '
-                      'aparece en tu constancia.'
-                  : 'Escríbela completa, tal como aparece en tu constancia.'),
-          if (_sexo != 'OTRO')
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Enlace(
-                texto: 'Calcularla con mis datos',
-                alTocar: () => setState(() {
-                  _curpManual = false;
-                  _c['curp']!.clear();
-                }),
-              ),
-            ),
-        ] else ...[
           _claveCalculada(
             k: 'homoclaveCurp',
             etiqueta: 'CURP',
@@ -1031,59 +1035,21 @@ class _RegistroScreenState extends ConsumerState<RegistroScreen> {
               }(),
               'Dígito'
             ),
-            ayuda: 'La calculamos con tus datos. Escribe solo el penúltimo '
-                'carácter de tu CURP; el último lo ponemos nosotros.',
+            ayuda: 'Se calcula con tus datos y cambia si los corriges. Escribe '
+                'solo el penúltimo carácter de tu CURP; el último lo ponemos '
+                'nosotros.',
             validador: _validarHomoclaveCurp,
           ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Enlace(
-              texto: 'Mi CURP es distinta: escribirla completa',
-              alTocar: () => setState(() {
-                _curpManual = true;
-                _c['homoclaveCurp']!.clear();
-              }),
-            ),
-          ),
-        ],
-        if (_rfcManual) ...[
-          _campo('rfc', 'RFC con homoclave',
-              entrada: Entrada.rfc,
-              validador: _validarRfc,
-              mayusculas: true,
-              maximo: 13),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Enlace(
-              texto: 'Calcularlo con mis datos',
-              alTocar: () => setState(() {
-                _rfcManual = false;
-                _c['rfc']!.clear();
-              }),
-            ),
-          ),
-        ] else ...[
           _claveCalculada(
             k: 'homoclaveRfc',
             etiqueta: 'RFC con homoclave',
             segmentos: _segmentosRfc(),
             largo: 3,
             pieEntrada: 'Homoclave',
-            ayuda: 'Lo calculamos con tus datos. Escribe solo tu homoclave: '
-                'los 3 últimos caracteres de tu RFC.',
+            ayuda: 'Se calcula con tus datos y cambia si los corriges. Escribe '
+                'solo tu homoclave: los 3 últimos caracteres de tu RFC.',
             validador: _validarHomoclaveRfc,
           ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Enlace(
-              texto: 'Mi RFC es distinto: escribirlo completo',
-              alTocar: () => setState(() {
-                _rfcManual = true;
-                _c['homoclaveRfc']!.clear();
-              }),
-            ),
-          ),
-        ],
       ];
 
   List<Widget> _pasoContacto() => [
@@ -1093,10 +1059,14 @@ class _RegistroScreenState extends ConsumerState<RegistroScreen> {
             autofill: const [AutofillHints.email], validador: (v) {
           final t = (v ?? '').trim();
           if (t.isEmpty) return 'Escribe tu correo.';
-          return t.length <= 100 && patronCorreo.hasMatch(t)
-              ? null
-              : 'Revisa tu correo (ejemplo: nombre@dominio.com).';
-        }),
+          if (t.length > 100 || !patronCorreo.hasMatch(t)) {
+            return 'Revisa tu correo (ejemplo: nombre@dominio.com).';
+          }
+          return _correoOcupado == t.toLowerCase()
+              ? 'Este correo ya tiene una cuenta. Inicia sesión o usa otro '
+                  'correo.'
+              : null;
+        }, ayuda: _revisandoCorreo ? 'Revisando tu correo…' : null),
         _campo('telefono', 'Celular',
             entrada: Entrada.telefono,
             teclado: TextInputType.phone,

@@ -36,7 +36,7 @@ class LayawayClienteRequestValidacionTest {
         alta = LayawayClienteRequest.builder()
                 .bandera(1)
                 .datosPersonales(DatosPersonalesDto.builder().nombre("Juan").apellidoPaterno("Pérez").apellidoMaterno("Gómez")
-                        .fechaNacimiento(LocalDate.of(1995, 5, 15)).curp("PERJ950515HDFRMN06").rfc("PERJ9505151A2")
+                        .fechaNacimiento(LocalDate.of(1995, 5, 15)).curp("PEGJ950515HDFRMN08").rfc("PEGJ9505151A2")
                         .sexo("MASCULINO").nacionalidad("MEXICANA").estadoCivil("SOLTERO").build())
                 .datosContacto(DatosContactoDto.builder().correo("juan.perez@email.com").telefonoMovil(5512345678L).build())
                 .domicilio(DomicilioDto.builder().calle("Av. Reforma").numeroExterior("100").colonia("Centro")
@@ -78,6 +78,20 @@ class LayawayClienteRequestValidacionTest {
     @Test
     void altaCompleta_EsValida() {
         assertTrue(errores(alta).isEmpty(), () -> errores(alta).toString());
+    }
+
+    @Test
+    void curpYRfcQueNoSalenDelNombre_SeRechazan() {
+        alta.getDatosPersonales().setNombre("Pedro");
+        var e = errores(alta);
+        assertTrue(e.containsKey("datosPersonales.curp"), e::toString);
+        assertTrue(e.containsKey("datosPersonales.rfc"), e::toString);
+    }
+
+    @Test
+    void nacionalidadExtranjeraConEstadoMexicano_SeRechaza() {
+        alta.getDatosPersonales().setNacionalidad("ESTADOUNIDENSE");
+        assertTrue(errores(alta).containsKey("datosPersonales.nacionalidad"));
     }
 
     @Test

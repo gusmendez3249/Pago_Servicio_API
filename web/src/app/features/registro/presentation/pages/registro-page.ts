@@ -1,7 +1,9 @@
 import { Entrada } from '../../../../shared/entrada/entrada.directive';
 import { ChangeDetectionStrategy, Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { AbstractControl, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { AbstractControl, AsyncValidatorFn, FormControl, FormGroup, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
+import { catchError, from, map, of, switchMap, timer } from 'rxjs';
+import { Result } from '../../../../core/http/result';
 import { RouterLink } from '@angular/router';
 import { mensajeGenerico } from '../../../../core/error/mensajes-error';
 import { Banner } from '../../../../shared/ui/banner/banner';
@@ -112,6 +114,19 @@ const nombreSimple =
 /** Estado de la consulta del código postal. */
 export type EstadoCodigoPostal = 'vacio' | 'buscando' | 'encontrado' | 'noExiste' | 'sinServicio';
 
+/**
+ * Aviso en vivo de correo ya registrado: consulta medio segundo después de dejar de escribir (Angular cancela la
+ * consulta anterior si el correo cambia). Si la consulta falla no se bloquea: el servidor lo vuelve a revisar al final.
+ */
+export function correoLibre(consultar: (correo: string) => Promise<Result<{ disponible: boolean }>>): AsyncValidatorFn {
+  return (control: AbstractControl) =>
+    timer(500).pipe(
+      switchMap(() => from(consultar(String(control.value).trim()))),
+      map((r): ValidationErrors | null => (r.ok && r.data?.disponible === false ? { ocupado: true } : null)),
+      catchError(() => of(null)),
+    );
+}
+
 @Component({
   selector: 'app-registro-page',
   imports: [Banner, BuscadorCatalogo, Icono, Logotipo, Pasos, ReactiveFormsModule, RouterLink, Entrada],
@@ -153,7 +168,12 @@ export class RegistroPage {
     /** Lo único que el usuario agrega: el diferenciador de la CURP (1) y la homoclave del RFC (3). */
     homoclaveCurp: new FormControl('', { nonNullable: true }),
     homoclaveRfc: new FormControl('', { nonNullable: true }),
-    correo: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.maxLength(100), Validators.pattern(PATRON_CORREO)] }),
+    correo: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required, Validators.maxLength(100), Validators.pattern(PATRON_CORREO)],
+      // Aviso en vivo si el correo ya tiene cuenta (medio segundo después de dejar de escribir)
+      asyncValidators: correoLibre((correo) => this.api.correoDisponible(correo)),
+    }),
     /** Se muestra agrupado (418 123 4567); se envían solo los 10 dígitos. */
     telefono: new FormControl('', { nonNullable: true, validators: [Validators.required, Validators.pattern(/^[1-9][0-9]{2} [0-9]{3} [0-9]{4}$/)] }),
     calle: new FormControl('', { nonNullable: true, validators: texto(CALLE_MAX) }),
@@ -171,13 +191,30 @@ export class RegistroPage {
   });
 
   protected readonly entidades = ENTIDADES_NACIMIENTO;
+
+  /** Mexicana: los 32 estados y «Nací en el extranjero». Otra nacionalidad: solo «Nací en el extranjero». */
+  protected entidadesDisponibles(): readonly { clave: string; nombre: string }[] {
+    return this.form.controls.nacionalidad.value === 'MEXICANA'
+      ? this.entidades
+      : this.entidades.filter((e) => e.clave === 'NE');
+  }
+
+  /** Con nacionalidad extranjera el estado de nacimiento queda fijo en NE; al volver a mexicana se elige de nuevo. */
+  private acoplarEstadoANacionalidad(nacionalidad: string): void {
+    const estado = this.form.controls.estadoNacimiento;
+    if (nacionalidad !== 'MEXICANA') {
+      estado.setValue('NE');
+      estado.disable({ emitEvent: false });
+    } else if (estado.disabled) {
+      estado.enable({ emitEvent: false });
+      estado.setValue('');
+    }
+  }
   /** Catálogos del perfil laboral (vienen del backend, la única fuente). */
   protected readonly ocupaciones = signal<string[]>([]);
   protected readonly rangosIngreso = signal<RangoIngreso[]>([]);
   protected readonly catalogosNoDisponibles = signal(false);
   /** Escribir la CURP o el RFC completos (casos especiales: RENAPO asignó otra, sexo «Otro»…). */
-  protected readonly curpManual = signal(false);
-  protected readonly rfcManual = signal(false);
 
   /** Código postal: llena estado y municipio y habilita el catálogo de colonias. */
   protected readonly estadoCp = signal<EstadoCodigoPostal>('vacio');
@@ -188,6 +225,7 @@ export class RegistroPage {
     void this.cargarNacionalidades();
     void this.cargarCatalogos();
     this.form.controls.codigoPostal.valueChanges.pipe(takeUntilDestroyed()).subscribe((cp) => void this.alCambiarCp(cp));
+    this.form.controls.nacionalidad.valueChanges.pipe(takeUntilDestroyed()).subscribe((n) => this.acoplarEstadoANacionalidad(n));
     // CURP y RFC se arman solos con los datos personales y la homoclave
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.sincronizarIdentidad());
   }
@@ -203,11 +241,6 @@ export class RegistroPage {
       sexo: v.sexo,
       entidad: v.estadoNacimiento,
     };
-  }
-
-  /** Con sexo «Otro» la CURP no se puede calcular: se escribe completa. */
-  protected curpModoManual(): boolean {
-    return this.curpManual() || this.form.controls.sexo.value === 'OTRO';
   }
 
   protected prefijoCurp(): string | null {
@@ -255,30 +288,13 @@ export class RegistroPage {
   private sincronizarIdentidad(): void {
     const { curp, rfc, homoclaveCurp, homoclaveRfc } = this.form.controls;
     const datos = this.datosIdentidad();
-    if (!this.curpModoManual()) {
-      const completa = curpCompleta(datos, homoclaveCurp.value) ?? '';
-      if (curp.value !== completa) curp.setValue(completa, { emitEvent: false });
-    }
-    if (!this.rfcManual()) {
-      const prefijo = prefijoRfc(datos);
-      const h = homoclaveRfc.value.toUpperCase();
-      const completo = prefijo && homoclaveRfcValida(h) ? prefijo + h : '';
-      if (rfc.value !== completo) rfc.setValue(completo, { emitEvent: false });
-    }
-  }
-
-  protected escribirCurpCompleta(manual: boolean): void {
-    this.curpManual.set(manual);
-    this.form.controls.curp.setValue('');
-    this.form.controls.homoclaveCurp.setValue('');
-    this.limpiar('curp');
-  }
-
-  protected escribirRfcCompleto(manual: boolean): void {
-    this.rfcManual.set(manual);
-    this.form.controls.rfc.setValue('');
-    this.form.controls.homoclaveRfc.setValue('');
-    this.limpiar('rfc');
+    // La CURP y el RFC siempre son los calculados: no se escriben a mano y cambian al corregir cualquier dato
+    const completa = curpCompleta(datos, homoclaveCurp.value) ?? '';
+    if (curp.value !== completa) curp.setValue(completa, { emitEvent: false });
+    const prefijo = prefijoRfc(datos);
+    const h = homoclaveRfc.value.toUpperCase();
+    const completo = prefijo && homoclaveRfcValida(h) ? prefijo + h : '';
+    if (rfc.value !== completo) rfc.setValue(completo, { emitEvent: false });
   }
 
   /** Mensaje de los datos que faltan para calcular. */
@@ -462,7 +478,9 @@ export class RegistroPage {
         }
       }
       case 'correo':
-        return e['required'] ? 'Escribe tu correo.' : e['pattern'] || e['maxlength'] ? 'Revisa tu correo (ejemplo: nombre@dominio.com).' : null;
+        if (e['required']) return 'Escribe tu correo.';
+        if (e['pattern'] || e['maxlength']) return 'Revisa tu correo (ejemplo: nombre@dominio.com).';
+        return e['ocupado'] ? 'Este correo ya tiene una cuenta. Inicia sesión o usa otro correo.' : null;
       case 'telefono':
         return e['required'] ? 'Escribe tu celular.' : e['pattern'] ? 'El celular tiene 10 dígitos, sin el 0 ni el 1 al inicio.' : null;
       case 'ocupacion':
@@ -512,12 +530,14 @@ export class RegistroPage {
   /** En modo calculado, lo que se valida es la homoclave en lugar de la clave completa. */
   private camposDelPaso(indice: number): readonly string[] {
     return CAMPOS_POR_PASO[indice].map((c) =>
-      c === 'curp' && !this.curpModoManual() ? 'homoclaveCurp' : c === 'rfc' && !this.rfcManual() ? 'homoclaveRfc' : c,
+      c === 'curp' ? 'homoclaveCurp' : c === 'rfc' ? 'homoclaveRfc' : c,
     );
   }
 
   private pasoValido(indice: number): boolean {
     const campos = this.camposDelPaso(indice);
+    // Mientras se revisa el correo no se avanza
+    if (campos.some((c) => this.control(c).pending)) return false;
     campos.forEach((c) => this.control(c).markAsTouched());
     // En el domicilio, el código postal debe existir en el catálogo (o el catálogo no estar disponible)
     if (indice === 1 && (this.estadoCp() === 'buscando' || this.estadoCp() === 'noExiste')) return false;
@@ -566,8 +586,8 @@ export class RegistroPage {
         const c = CONTROL_DE_CAMPO[campo.campo];
         if (c) rechazos[c] = 'Revisa este dato.';
       }
-      if (rechazos['curp'] && !this.curpModoManual()) rechazos['homoclaveCurp'] = rechazos['curp'];
-      if (rechazos['rfc'] && !this.rfcManual()) rechazos['homoclaveRfc'] = rechazos['rfc'];
+      if (rechazos['curp']) rechazos['homoclaveCurp'] = rechazos['curp'];
+      if (rechazos['rfc']) rechazos['homoclaveRfc'] = rechazos['rfc'];
       this.rechazados.set(rechazos);
       const primero = CAMPOS_POR_PASO.findIndex((campos) => campos.some((c) => c in rechazos));
       this.error.set('Revisa los datos marcados.');

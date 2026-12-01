@@ -88,13 +88,12 @@
       <p class="campo__error" id="fechaNacimiento-error">{{ mensaje('fechaNacimiento') }}</p>
     </div>
     <div class="campo">
-      <label class="campo__etiqueta" for="sexo">Sexo</label>
+      <label class="campo__etiqueta" for="sexo">Sexo (como en tu acta de nacimiento)</label>
       <select id="sexo" class="campo__input" formControlName="sexo"
         [attr.aria-invalid]="mensaje('sexo') ? 'true' : null" [attr.aria-describedby]="mensaje('sexo') ? 'sexo-error' : null" (change)="limpiar('sexo')">
         <option value="" disabled></option>
         <option value="FEMENINO">Femenino</option>
         <option value="MASCULINO">Masculino</option>
-        <option value="OTRO">Otro</option>
       </select>
       <p class="campo__error" id="sexo-error">{{ mensaje('sexo') }}</p>
     </div>
@@ -132,28 +131,13 @@
       <select id="estadoNacimiento" class="campo__input" formControlName="estadoNacimiento"
         [attr.aria-invalid]="mensaje('estadoNacimiento') ? 'true' : null" [attr.aria-describedby]="mensaje('estadoNacimiento') ? 'estadoNacimiento-error' : null" (change)="limpiar('estadoNacimiento')">
         <option value="" disabled></option>
-        @for (e of entidades; track e.clave) {
+        @for (e of entidadesDisponibles(); track e.clave) {
           <option [value]="e.clave">{{ e.nombre }}</option>
         }
       </select>
       <p class="campo__error" id="estadoNacimiento-error" aria-live="polite">{{ mensaje('estadoNacimiento') }}</p>
     </div>
 
-    @if (curpModoManual()) {
-    <div class="campo">
-      <label class="campo__etiqueta" for="curp">CURP</label>
-      <input id="curp" appEntrada="curp" class="campo__input mayusculas" type="text" formControlName="curp" placeholder=" " maxlength="18" autocapitalize="characters" spellcheck="false"
-        [attr.aria-invalid]="mensaje('curp') ? 'true' : null" [attr.aria-describedby]="mensaje('curp') ? 'curp-error' : 'curp-ayuda'" (input)="limpiar('curp')" (blur)="control('curp').markAsTouched()" />
-      <p class="campo__ayuda" id="curp-ayuda">
-        @if (form.controls.sexo.value === 'OTRO') { Con sexo «Otro» escribe tu CURP completa, tal como aparece en tu constancia. }
-        @else { Escríbela completa, tal como aparece en tu constancia de CURP. }
-      </p>
-      <p class="campo__error" id="curp-error" aria-live="polite">{{ mensaje('curp') }}</p>
-      @if (form.controls.sexo.value !== 'OTRO') {
-        <button type="button" class="enlace registro__cambiar-clave" (click)="escribirCurpCompleta(false)">Calcularla con mis datos</button>
-      }
-    </div>
-    } @else {
     <div class="campo clave">
       <span class="clave__titulo" id="curp-titulo">CURP</span>
       <div class="clave__segmentos" role="group" aria-labelledby="curp-titulo" [class.clave__segmentos--error]="mensaje('homoclaveCurp')">
@@ -177,22 +161,11 @@
         </span>
       </div>
       <p class="campo__ayuda" id="homoclaveCurp-ayuda">
-        La calculamos con tus datos. Escribe solo el penúltimo carácter de tu CURP; el último lo ponemos nosotros.
+        Se calcula con tus datos y cambia si los corriges. Escribe solo el penúltimo carácter de tu CURP; el último lo ponemos nosotros.
       </p>
       <p class="campo__error" id="homoclaveCurp-error" aria-live="polite">{{ mensaje('homoclaveCurp') }}</p>
-      <button type="button" class="enlace registro__cambiar-clave" (click)="escribirCurpCompleta(true)">Mi CURP es distinta: escribirla completa</button>
     </div>
-    }
 
-    @if (rfcManual()) {
-    <div class="campo">
-      <label class="campo__etiqueta" for="rfc">RFC con homoclave</label>
-      <input id="rfc" appEntrada="rfc" class="campo__input mayusculas" type="text" formControlName="rfc" placeholder=" " maxlength="13" autocapitalize="characters" spellcheck="false"
-        [attr.aria-invalid]="mensaje('rfc') ? 'true' : null" [attr.aria-describedby]="mensaje('rfc') ? 'rfc-error' : null" (input)="limpiar('rfc')" (blur)="control('rfc').markAsTouched()" />
-      <p class="campo__error" id="rfc-error" aria-live="polite">{{ mensaje('rfc') }}</p>
-      <button type="button" class="enlace registro__cambiar-clave" (click)="escribirRfcCompleto(false)">Calcularlo con mis datos</button>
-    </div>
-    } @else {
     <div class="campo clave">
       <span class="clave__titulo" id="rfc-titulo">RFC con homoclave</span>
       <div class="clave__segmentos" role="group" aria-labelledby="rfc-titulo" [class.clave__segmentos--error]="mensaje('homoclaveRfc')">
@@ -211,18 +184,19 @@
           <span class="clave__pie">Homoclave</span>
         </label>
       </div>
-      <p class="campo__ayuda" id="homoclaveRfc-ayuda">Lo calculamos con tus datos. Escribe solo tu homoclave: los 3 últimos caracteres de tu RFC.</p>
+      <p class="campo__ayuda" id="homoclaveRfc-ayuda">Se calcula con tus datos y cambia si los corriges. Escribe solo tu homoclave: los 3 últimos caracteres de tu RFC.</p>
       <p class="campo__error" id="homoclaveRfc-error" aria-live="polite">{{ mensaje('homoclaveRfc') }}</p>
-      <button type="button" class="enlace registro__cambiar-clave" (click)="escribirRfcCompleto(true)">Mi RFC es distinto: escribirlo completo</button>
     </div>
-    }
             }
             @case (1) {
     <div class="campo">
       <label class="campo__etiqueta" for="correo">Correo electrónico</label>
       <input id="correo" appEntrada="correo" class="campo__input" type="text" formControlName="correo" placeholder=" " autocomplete="email" spellcheck="false"
         [attr.aria-invalid]="mensaje('correo') ? 'true' : null" [attr.aria-describedby]="mensaje('correo') ? 'correo-error' : null" (input)="limpiar('correo')" />
-      <p class="campo__error" id="correo-error">{{ mensaje('correo') }}</p>
+      @if (form.controls.correo.pending) {
+        <p class="campo__ayuda" aria-live="polite"><span class="spinner spinner--chico" aria-hidden="true"></span> Revisando tu correo…</p>
+      }
+      <p class="campo__error" id="correo-error" aria-live="polite">{{ mensaje('correo') }}</p>
     </div>
     <div class="campo campo--prefijo">
       <label class="campo__etiqueta" for="telefono">Celular</label>
