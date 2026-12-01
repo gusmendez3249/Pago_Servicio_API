@@ -27,7 +27,11 @@ class CifradorTotpTest {
         otra[0] = 1;
         assertThrows(IllegalStateException.class,
                 () -> new CifradorTotp(Base64.getEncoder().encodeToString(otra)).descifrar(cifrado));
-        String alterado = cifrado.substring(0, cifrado.length() - 2) + (cifrado.endsWith("A=") ? "B=" : "A=");
+        // Se cambia un bit del texto cifrado (no del relleno Base64, que el decodificador puede ignorar)
+        String prefijo = cifrado.substring(0, cifrado.indexOf(':') + 1);
+        byte[] bytes = Base64.getDecoder().decode(cifrado.substring(prefijo.length()));
+        bytes[bytes.length / 2] ^= 0x01;
+        String alterado = prefijo + Base64.getEncoder().encodeToString(bytes);
         assertThrows(IllegalStateException.class, () -> new CifradorTotp(CLAVE).descifrar(alterado));
         assertThrows(IllegalStateException.class, () -> new CifradorTotp(CLAVE).descifrar("plano"));
     }

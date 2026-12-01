@@ -5,7 +5,9 @@ import com.proyecto.servicios.model.productos.ProductoResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Completa al responder los campos calculados del catálogo (logoUrl, ayudaUrl, categoria).
@@ -27,8 +29,40 @@ public class CatalogoPresentacionService {
     public List<ProductoResponse> enriquecer(List<ProductoResponse> productos) {
         if (productos != null) {
             productos.forEach(this::enriquecer);
+            completarDescripciones(productos);
         }
         return productos;
+    }
+
+    /**
+     * Gesto Pago no envía descripción (legend) para algunos productos: se usa la de otro producto del mismo servicio
+     * o, si no hay, la del servicio relacionado de la misma marca (p. ej. Telcel Datos toma la de Telcel).
+     */
+    private void completarDescripciones(List<ProductoResponse> productos) {
+        Map<Integer, String> porServicio = new HashMap<>();
+        for (ProductoResponse p : productos) {
+            if (p.getIdServicio() != null && tieneTexto(p.getLegend())) {
+                porServicio.putIfAbsent(p.getIdServicio(), p.getLegend());
+            }
+        }
+        for (ProductoResponse p : productos) {
+            if (tieneTexto(p.getLegend()) || p.getIdServicio() == null) {
+                continue;
+            }
+            Integer id = p.getIdServicio();
+            for (int salto = 0; id != null && salto < 5; salto++) {
+                String legend = porServicio.get(id);
+                if (legend != null) {
+                    p.setLegend(legend);
+                    break;
+                }
+                id = propiedades.getServicioRelacionado().get(id);
+            }
+        }
+    }
+
+    private static boolean tieneTexto(String texto) {
+        return texto != null && !texto.isBlank();
     }
 
     public ProductoResponse enriquecer(ProductoResponse producto) {
@@ -41,9 +75,23 @@ public class CatalogoPresentacionService {
         return producto;
     }
 
-    /** URL del logo del servicio; nula si no hay idServicio. */
+    /**
+     * URL del logo del servicio; nula si no hay idServicio. Si el servicio no tiene logo en Gesto Pago y está
+     * configurado un servicio relacionado de la misma marca, se usa el logo de ese (siguiendo la cadena).
+     */
     public String logoUrl(Integer idServicio) {
-        return idServicio == null ? null : baseImagenes + "/servicios/" + idServicio + ".png";
+        if (idServicio == null) {
+            return null;
+        }
+        Integer id = idServicio;
+        for (int salto = 0; salto < 5; salto++) {
+            Integer relacionado = propiedades.getServicioRelacionado().get(id);
+            if (relacionado == null || relacionado.equals(id)) {
+                break;
+            }
+            id = relacionado;
+        }
+        return baseImagenes + "/servicios/" + id + ".png";
     }
 
     private String categoriaDe(Integer tipoFront) {
