@@ -58,6 +58,32 @@ class PagoServicioMapperComprobanteTest {
     }
 
     @Test
+    void errorPropioDeGestoPagoConMensajeLimpio_SeMuestraEnElTicket() {
+        PagoServicioResponse r = mapper.aRespuesta(
+                rechazada("55", "Origen no válido", MotivoPago.ERROR_GESTOPAGO), "695429041188", BigDecimal.TEN);
+        assertEquals("Origen no válido", r.getMensajeProveedor());
+    }
+
+    @Test
+    void leyendaQueSoloEsElNombreDelServicio_SeTomaDelCatalogo() {
+        TransaccionPagoEntity tx = rechazada("55", "Origen no válido", MotivoPago.ERROR_GESTOPAGO);
+        tx.setNombreServicio("Telcel");
+        tx.setLeyendaProducto("Telcel");
+        com.proyecto.servicios.service.CatalogoCacheService catalogo =
+                org.mockito.Mockito.mock(com.proyecto.servicios.service.CatalogoCacheService.class);
+        com.proyecto.servicios.model.productos.ProductoResponse producto =
+                new com.proyecto.servicios.model.productos.ProductoResponse();
+        producto.setIdServicio(2284);
+        producto.setIdProducto(14302);
+        producto.setLegend("Aclaraciones al *111 o al 800 099 0802.");
+        org.mockito.Mockito.when(catalogo.productos()).thenReturn(java.util.List.of(producto));
+        mapper.setCatalogo(catalogo);
+
+        assertEquals("Aclaraciones al *111 o al 800 099 0802.",
+                mapper.aRespuesta(tx, "1", null).getLeyendaProducto());
+    }
+
+    @Test
     void volcadoDeDatosOTextoConEtiquetas_NoSeMuestraComoMensaje() {
         assertNull(mapper.aRespuesta(rechazada("-1", "IP=1.2.3.4", MotivoPago.RECHAZADO_PROVEEDOR), "1", null)
                 .getMensajeProveedor());

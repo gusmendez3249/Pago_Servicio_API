@@ -5,6 +5,7 @@ import com.proyecto.servicios.entity.onboarding.TransaccionPagoEntity;
 import com.proyecto.servicios.enums.EstatusTransaccionPago;
 import com.proyecto.servicios.enums.MotivoPago;
 import com.proyecto.servicios.enums.OrigenConfirmacion;
+import com.proyecto.servicios.service.CatalogoCacheService;
 import com.proyecto.servicios.service.CatalogoPresentacionService;
 import com.proyecto.servicios.service.CifradoService;
 import lombok.RequiredArgsConstructor;
@@ -97,8 +98,39 @@ public class PagoServicioMapper {
                 .fechaEnvio(fechaEnvio(tx.getPayloadSendtx()))
                 .numeroAutorizacion(motivo != null ? tx.getNumAutorizacion() : null)
                 .mensajeProveedor(mensajeProveedor(tx, motivo))
-                .leyendaProducto(motivo != null ? textoPlano(tx.getLeyendaProducto(), MAX_LEYENDA) : null)
+                .leyendaProducto(motivo != null ? leyendaDelProducto(tx) : null)
                 .build();
+    }
+
+    /** Catálogo ya presentado (con la descripción de la misma marca cuando Gesto Pago no la envía). Opcional. */
+    private CatalogoCacheService catalogo;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setCatalogo(@org.springframework.context.annotation.Lazy CatalogoCacheService catalogo) {
+        this.catalogo = catalogo;
+    }
+
+    /**
+     * Leyenda del producto para el ticket (a dónde reclamar). Si la guardada en el pago está vacía o solo repite el
+     * nombre del servicio (p. ej. «Telcel»), se toma la del catálogo, que ya trae la de la misma marca.
+     */
+    String leyendaDelProducto(TransaccionPagoEntity tx) {
+        String guardada = textoPlano(tx.getLeyendaProducto(), MAX_LEYENDA);
+        boolean util = guardada != null && !guardada.equalsIgnoreCase(
+                tx.getNombreServicio() == null ? "" : tx.getNombreServicio().trim());
+        if (util || catalogo == null) {
+            return util ? guardada : null;
+        }
+        try {
+            return catalogo.productos().stream()
+                    .filter(p -> java.util.Objects.equals(p.getIdServicio(), tx.getIdServicio())
+                            && java.util.Objects.equals(p.getIdProducto(), tx.getIdProducto()))
+                    .map(p -> textoPlano(p.getLegend(), MAX_LEYENDA))
+                    .filter(java.util.Objects::nonNull)
+                    .findFirst().orElse(null);
+        } catch (RuntimeException exception) {
+            return null;
+        }
     }
 
     static final int MAX_MENSAJE_PROVEEDOR = 160;
@@ -124,13 +156,14 @@ public class PagoServicioMapper {
      * Gesto Pago (05/55): ese texto trae datos internos (IP, dispositivo). Ni cuando no hubo respuesta.
      */
     static String mensajeProveedor(TransaccionPagoEntity tx, MotivoPago motivo) {
-        if (motivo == null || motivo == MotivoPago.ERROR_GESTOPAGO || motivo == MotivoPago.PROVEEDOR_NO_DISPONIBLE
-                || tx.getCodigoRespuesta() == null) {
+        if (motivo == null || motivo == MotivoPago.PROVEEDOR_NO_DISPONIBLE || tx.getCodigoRespuesta() == null) {
             return null;
         }
         String texto = textoPlano(tx.getTextoRespuesta(), MAX_MENSAJE_PROVEEDOR);
-        // Un volcado de datos ({clave=valor, ...}) no es un mensaje para el cliente
-        return texto == null || texto.startsWith("{") || texto.contains("=") ? null : texto;
+        // El mensaje de Gesto Pago va al ticket (también en sus errores 05/55, p. ej. «Origen no válido»); un volcado
+        // de datos internos ({clave=valor, ...}, IP, dispositivo) nunca se muestra
+        return texto == null || texto.startsWith("{") || texto.contains("=")
+                || texto.matches(".*\\b\\d{1,3}(\\.\\d{1,3}){3}\\b.*") ? null : texto;
     }
 
     /** Una sola línea, sin etiquetas ni caracteres de control y recortado. */
