@@ -34,6 +34,12 @@ class _RegistroFalso implements RegistroRemoteDatasource {
         RangoIngreso(codigo: '15001_25000', etiqueta: r'$15,001 a $25,000'),
       ]);
 
+  final Set<String> correosRegistrados = {'ocupado@gmail.com'};
+
+  @override
+  Future<Result<bool>> correoDisponible(String correo) async =>
+      Ok(!correosRegistrados.contains(correo), httpStatus: 200);
+
   final List<String> consultasCp = [];
 
   @override
@@ -143,7 +149,15 @@ void main() {
     await _continuar(tester);
 
     expect(find.textContaining('Contacto y domicilio'), findsOneWidget);
+    // Un correo con cuenta se avisa en vivo, sin llegar al final
+    await _escribir(tester, 'correo', 'ocupado@gmail.com');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Este correo ya tiene una cuenta'), findsOneWidget);
     await _escribir(tester, 'correo', 'laura@example.com');
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Este correo ya tiene una cuenta'), findsNothing);
     await _escribir(tester, 'telefono', '+52 1 418 123 9876');
     expect(find.text('418 123 9876'), findsOneWidget);
     // El código postal llena estado y municipio y habilita las colonias
