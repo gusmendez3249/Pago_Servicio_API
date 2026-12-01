@@ -43,13 +43,19 @@ class CatalogoPresentacionServiceTest {
         props.setServicioRelacionado(Map.of(3584, 3571, 3571, 133));
         CatalogoPresentacionService conRelacion = new CatalogoPresentacionService(BASE, props);
         ProductoResponse recarga = producto(3571, 1, false);
-        recarga.setLegend("Aclaraciones al *111");
+        recarga.setServicio("Telcel");
+        recarga.setLegend("Telcel"); // solo el nombre: no sirve
+        ProductoResponse otraTelcel = producto(133, 1, false);
+        otraTelcel.setServicio("Telcel");
+        otraTelcel.setLegend("Aclaraciones al *111");
         ProductoResponse datos = producto(3584, 1, false);
+        datos.setServicio("Telcel Datos");
         datos.setLegend("");
 
-        conRelacion.enriquecer(new java.util.ArrayList<>(java.util.List.of(recarga, datos)));
+        conRelacion.enriquecer(new java.util.ArrayList<>(java.util.List.of(recarga, otraTelcel, datos)));
 
         assertThat(datos.getLegend()).isEqualTo("Aclaraciones al *111");
+        assertThat(recarga.getLegend()).isEqualTo("Aclaraciones al *111");
         assertThat(datos.getLogoUrl()).isEqualTo(BASE + "/servicios/133.png");
         assertThat(recarga.getLogoUrl()).isEqualTo(BASE + "/servicios/133.png");
     }
