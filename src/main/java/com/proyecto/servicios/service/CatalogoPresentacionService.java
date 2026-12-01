@@ -41,12 +41,12 @@ public class CatalogoPresentacionService {
     private void completarDescripciones(List<ProductoResponse> productos) {
         Map<Integer, String> porServicio = new HashMap<>();
         for (ProductoResponse p : productos) {
-            if (p.getIdServicio() != null && tieneTexto(p.getLegend())) {
+            if (p.getIdServicio() != null && esDescripcionUtil(p)) {
                 porServicio.putIfAbsent(p.getIdServicio(), p.getLegend());
             }
         }
         for (ProductoResponse p : productos) {
-            if (tieneTexto(p.getLegend()) || p.getIdServicio() == null) {
+            if (esDescripcionUtil(p) || p.getIdServicio() == null) {
                 continue;
             }
             Integer id = p.getIdServicio();
@@ -61,8 +61,11 @@ public class CatalogoPresentacionService {
         }
     }
 
-    private static boolean tieneTexto(String texto) {
-        return texto != null && !texto.isBlank();
+    /** Una descripción vacía o que solo repite el nombre del servicio (p. ej. «Telcel») no le sirve al cliente. */
+    private static boolean esDescripcionUtil(ProductoResponse p) {
+        String legend = p.getLegend() == null ? "" : p.getLegend().trim();
+        String servicio = p.getServicio() == null ? "" : p.getServicio().trim();
+        return !legend.isEmpty() && !legend.equalsIgnoreCase(servicio);
     }
 
     public ProductoResponse enriquecer(ProductoResponse producto) {
