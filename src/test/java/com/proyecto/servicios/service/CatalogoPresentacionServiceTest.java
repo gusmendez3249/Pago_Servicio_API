@@ -38,6 +38,23 @@ class CatalogoPresentacionServiceTest {
     }
 
     @Test
+    void sinLogoNiDescripcionSeUsanLosDelServicioDeLaMismaMarca() {
+        CatalogoProperties props = new CatalogoProperties();
+        props.setServicioRelacionado(Map.of(3584, 3571, 3571, 133));
+        CatalogoPresentacionService conRelacion = new CatalogoPresentacionService(BASE, props);
+        ProductoResponse recarga = producto(3571, 1, false);
+        recarga.setLegend("Aclaraciones al *111");
+        ProductoResponse datos = producto(3584, 1, false);
+        datos.setLegend("");
+
+        conRelacion.enriquecer(new java.util.ArrayList<>(java.util.List.of(recarga, datos)));
+
+        assertThat(datos.getLegend()).isEqualTo("Aclaraciones al *111");
+        assertThat(datos.getLogoUrl()).isEqualTo(BASE + "/servicios/133.png");
+        assertThat(recarga.getLogoUrl()).isEqualTo(BASE + "/servicios/133.png");
+    }
+
+    @Test
     void logoUrlSeArmaConElIdServicio() {
         ProductoResponse p = servicio.enriquecer(producto(7, 1, false));
         assertThat(p.getLogoUrl()).isEqualTo(BASE + "/servicios/7.png");

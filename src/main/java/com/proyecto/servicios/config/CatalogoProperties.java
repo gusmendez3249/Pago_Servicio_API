@@ -18,4 +18,11 @@ public class CatalogoProperties {
 
     private Map<Integer, String> categorias = new HashMap<>();
     private String categoriaPorDefecto = "Otros servicios";
+
+    /**
+     * Servicio de la misma marca del que se toman el logo y la descripción cuando Gesto Pago no los tiene
+     * (idServicio -> idServicio relacionado). P. ej. «Telcel Datos» (3584) no tiene logo ni descripción: usa los de
+     * «Telcel» (3571), cuyo logo a su vez está en el servicio 133.
+     */
+    private Map<Integer, Integer> servicioRelacionado = new HashMap<>();
 }
