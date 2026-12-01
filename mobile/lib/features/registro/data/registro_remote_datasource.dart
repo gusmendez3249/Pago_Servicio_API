@@ -95,6 +95,17 @@ class RegistroRemoteDatasource {
     );
   }
 
+  /// ¿El correo está libre? Por POST para que no quede en la URL; el
+  /// servidor tiene límite por IP.
+  Future<Result<bool>> correoDisponible(String correo) {
+    return _api.post<bool>(
+      '/api/v1/registro/correo-disponible',
+      body: {'correo': correo},
+      autenticada: false,
+      parser: (data) => data is Map && data['disponible'] == true,
+    );
+  }
+
   Future<Result<CodigoPostal>> codigoPostal(String cp) {
     return _api.get<CodigoPostal>(
       '/api/v1/cp/$cp',

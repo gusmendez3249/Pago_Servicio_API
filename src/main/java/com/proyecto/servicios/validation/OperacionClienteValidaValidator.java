@@ -125,9 +125,45 @@ public class OperacionClienteValidaValidator implements ConstraintValidator<Oper
         if (sexo != null) {
             errores.agregar("datosPersonales.sexo", sexo);
         }
-        String rfc = IdentidadCurp.rfcCongruente(curp, dp.getRfc() == null ? null : dp.getRfc().trim().toUpperCase(java.util.Locale.ROOT));
+        String rfcTexto = dp.getRfc() == null ? null : dp.getRfc().trim().toUpperCase(java.util.Locale.ROOT);
+        String rfc = IdentidadCurp.rfcCongruente(curp, rfcTexto);
         if (rfc != null) {
             errores.agregar("datosPersonales.rfc", rfc);
+        }
+        validarCalculo(errores, dp, curp, rfcTexto);
+    }
+
+    /**
+     * La CURP y el RFC no se escriben a mano: sus letras deben ser las que salen del nombre y los apellidos, y la
+     * entidad de nacimiento de la CURP debe corresponder a la nacionalidad (extranjero = NE).
+     */
+    private static void validarCalculo(Errores errores, com.proyecto.servicios.dto.onboarding.DatosPersonalesDto dp,
+                                       String curp, String rfc) {
+        String letras = CalculoIdentidad.letrasCurp(dp.getNombre(), dp.getSegundoNombre(), dp.getApellidoPaterno(),
+                dp.getApellidoMaterno());
+        String consonantes = CalculoIdentidad.consonantesCurp(dp.getNombre(), dp.getSegundoNombre(),
+                dp.getApellidoPaterno(), dp.getApellidoMaterno());
+        if (curp.length() == 18 && letras != null
+                && (!curp.startsWith(letras) || !curp.substring(13, 16).equals(consonantes))) {
+            errores.agregar("datosPersonales.curp",
+                    "La CURP no corresponde al nombre y los apellidos capturados (debe ser la calculada).");
+        }
+        if (curp.length() == 18) {
+            String entidad = curp.substring(11, 13);
+            boolean mexicana = "MEXICANA".equalsIgnoreCase(dp.getNacionalidad() == null ? "" : dp.getNacionalidad().trim());
+            if (!CalculoIdentidad.ENTIDADES.contains(entidad)) {
+                errores.agregar("datosPersonales.curp", "La entidad de nacimiento de la CURP no es válida.");
+            } else if (!mexicana && dp.getNacionalidad() != null
+                    && !CalculoIdentidad.NACIDO_EN_EL_EXTRANJERO.equals(entidad)) {
+                errores.agregar("datosPersonales.nacionalidad",
+                        "Con nacionalidad extranjera el estado de nacimiento es «Nací en el extranjero» (NE en la CURP).");
+            }
+        }
+        String letrasRfc = CalculoIdentidad.letrasRfc(dp.getNombre(), dp.getSegundoNombre(), dp.getApellidoPaterno(),
+                dp.getApellidoMaterno());
+        if (rfc != null && rfc.length() == 13 && letrasRfc != null && !rfc.startsWith(letrasRfc)) {
+            errores.agregar("datosPersonales.rfc",
+                    "El RFC no corresponde al nombre y los apellidos capturados (debe ser el calculado).");
         }
     }
 }

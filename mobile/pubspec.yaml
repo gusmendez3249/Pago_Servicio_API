@@ -1,7 +1,7 @@
 name: gesto_pago_mobile
 description: App móvil de la Plataforma de Pagos de Servicios (Gesto Pago).
 publish_to: 'none'
-version: 1.2.5+7
+version: 1.2.6+8
 
 environment:
   sdk: '>=3.4.0 <4.0.0'

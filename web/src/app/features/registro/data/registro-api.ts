@@ -78,6 +78,11 @@ export class RegistroApi {
     return this.api.get<string[]>('/api/v1/cat/ocupaciones', { timeoutMs: ESPERA_CATALOGO_MS });
   }
 
+  /** ¿El correo está libre? Por POST para que no quede en la URL; tiene límite por IP en el servidor. */
+  correoDisponible(correo: string): Promise<Result<{ disponible: boolean }>> {
+    return this.api.post<{ disponible: boolean }>('/api/v1/registro/correo-disponible', { correo }, { timeoutMs: 15_000 });
+  }
+
   rangosIngreso(): Promise<Result<RangoIngreso[]>> {
     return this.api.get<RangoIngreso[]>('/api/v1/cat/rangos-ingreso', { timeoutMs: ESPERA_CATALOGO_MS });
   }
